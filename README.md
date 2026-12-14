@@ -110,6 +110,8 @@ Combines whichever of the three reports above exist (`pages/fetch_report.html`, 
 rjbdt pages
 ```
 
+The sticky toolbar keeps the dataset picker and log downloads in reach. Each step offers its debug log when recorded, and Training also offers its training log. On GitHub Pages, use **Switch to Run 4** to load the other report in place. Both repositories publish independently. The switch requires both sites to have the updated viewer. Local HTML remains standalone.
+
 The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `scope:name` identifiers, tags and available DSIDs. Expand a sample for event and jet counts, trigger passes, weights, warnings and background normalization. The fetch report also shows each identifier beside its plots. The catalog travels with the fetch HTML. Regenerate older fetch reports with `rjbdt fetch` before combining to include this tab.
 
 The individual reports in `pages/` are gitignored. To publish a snapshot, run `rjbdt pages` and commit `pages/site/index.html`. GitHub Actions runs the offline tests on pull requests and pushes to `main`. After the tests pass on `main`, it deploys `pages/site/` to GitHub Pages. Set the publishing source to **GitHub Actions** under **Settings → Pages**. Use `--fetch-report`, `--train-report`, and `--test-report` for custom input paths or `--output` for a different combined file.

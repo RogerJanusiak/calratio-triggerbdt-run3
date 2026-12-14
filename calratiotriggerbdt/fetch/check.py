@@ -17,7 +17,7 @@ from matplotlib.figure import Figure  # noqa: E402
 from rich.progress import Progress
 from calratiotriggerbdt.core.versioning import version_metadata_html
 
-from calratiotriggerbdt.core.report import SAMPLE_PICKER_SCRIPT, PLOT_ACTIONS_SCRIPT, HTML_STYLE, build_background_pt_figure, figure_to_data_uri  # noqa: E402
+from calratiotriggerbdt.core.report import SAMPLE_PICKER_SCRIPT, PLOT_ACTIONS_SCRIPT, REPORT_TOOLS_SCRIPT, HTML_STYLE, build_background_pt_figure, figure_to_data_uri  # noqa: E402
 from calratiotriggerbdt.core.weighting import (  # noqa: E402
     cross_section_weight,
     per_dsid_normalized_weight,
@@ -525,7 +525,7 @@ def render_html_report(
 </main>
 <template id="dataset-catalog">{_datasets_html(dataset_summaries, background_xsec)}</template>
 <script>{SAMPLE_PICKER_SCRIPT}</script>
-<script>{PLOT_ACTIONS_SCRIPT}</script>
+<script>{PLOT_ACTIONS_SCRIPT}{REPORT_TOOLS_SCRIPT}</script>
 </body>
 </html>
 """

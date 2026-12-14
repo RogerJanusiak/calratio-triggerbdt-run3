@@ -3,6 +3,58 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 
+RUN_SWITCH_SCRIPT = """
+    const runButton = document.querySelector('.run-switch');
+    runButton.hidden = location.protocol !== 'https:' || location.hostname !== 'rogerjanusiak.github.io';
+    const alternate = runButton.dataset.other;
+    const host = window.frameElement;
+    if (host?.id === 'alternate-report') {
+      runButton.addEventListener('click', () => {
+        host.dispatchEvent(new CustomEvent('return-to-report', {detail: location.hash}));
+      });
+    } else if (!runButton.hidden) {
+      runButton.addEventListener('click', () => {
+        const frame = document.createElement('iframe');
+        frame.id = 'alternate-report';
+        frame.title = runButton.textContent;
+        frame.src = '/calratio-triggerbdt-' + alternate + '/' + location.hash;
+        const content = document.querySelector('#local-report');
+        const status = document.querySelector('#run-status');
+        status.textContent = 'Loading Run ' + alternate.slice(-1) + '…';
+        status.hidden = false;
+        frame.hidden = true;
+        runButton.disabled = true;
+        function restore(hash) {
+          frame.remove();
+          content.hidden = false;
+          runButton.disabled = false;
+          status.hidden = true;
+          if (hash !== location.hash) {
+            history.replaceState(null, '', location.pathname + location.search + hash);
+            showReport();
+            window.scrollTo(0, 0);
+          }
+          runButton.focus({preventScroll: true});
+        }
+        frame.addEventListener('return-to-report', event => restore(event.detail));
+        frame.addEventListener('load', () => {
+          if (frame.contentDocument?.body?.dataset.run !== alternate) {
+            restore(location.hash);
+            status.textContent = 'Could not load the other report. Try again later.';
+            status.hidden = false;
+            return;
+          }
+          status.hidden = true;
+          content.hidden = true;
+          frame.hidden = false;
+          frame.focus();
+        }, {once: true});
+        document.body.append(frame);
+      });
+    }
+"""
+
+
 class ReportPage(NamedTuple):
     key: str
     title: str
@@ -42,7 +94,7 @@ _MAIN_WRAP_ANCHOR = '<main>\n  <div class="wrap">'
 
 
 def _blurb_card(description: str) -> str:
-    return f'    <div class="card">\n      <h2>About this page</h2>\n      <p>{html.escape(description)}</p>\n    </div>\n'
+    return f'<details class="card"><summary>About this page</summary><p>{html.escape(description)}</p></details>'
 
 
 def _inject_blurb(document: str, description: str) -> str:
@@ -64,11 +116,11 @@ def _extract_section(document: str) -> str:
 
 
 def _combined_html(sections: list[tuple[ReportPage, str]]) -> str:
-    from calratiotriggerbdt.core.report import HTML_STYLE, PLOT_ACTIONS_SCRIPT
+    from calratiotriggerbdt.core.report import HTML_STYLE, PLOT_ACTIONS_SCRIPT, REPORT_TOOLS_SCRIPT
 
     nav_links = "".join(
-        f'<a href="#{page.key}" data-report-link="{page.key}" aria-controls="{page.key}">'
-        f'{html.escape(page.title)}</a>' for page, _body in sections
+        f'<a href="#{page.key}" data-report-link="{page.key}" aria-controls="{page.key}" aria-label="{html.escape(page.title)}">'
+        f'{html.escape(page.title.removesuffix(" report"))}</a>' for page, _body in sections
     )
     sections_html = "\n".join(
         f'<section id="{page.key}" data-report-page{hidden}>\n{body}\n</section>'
@@ -80,13 +132,15 @@ def _combined_html(sections: list[tuple[ReportPage, str]]) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CalRatio BDT reports</title>
+<title>CalRatio BDT · Run 3</title>
 <style>{HTML_STYLE}
   [hidden] {{ display: none !important; }}
+  #alternate-report {{ position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }}
+  .report-navigation strong {{ margin-right: auto; white-space: nowrap; }}
   .report-navigation {{
     position: sticky; top: 0; z-index: 100;
     background: var(--surface-alt); border-bottom: 1px solid var(--line);
-    padding: 0.65rem 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;
+    padding: 0.65rem 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
   }}
   .report-navigation a {{
     color: var(--text); text-decoration: none; padding: 0.4rem 0.75rem;
@@ -94,18 +148,24 @@ def _combined_html(sections: list[tuple[ReportPage, str]]) -> str:
   }}
   .report-navigation a[aria-current="page"] {{ background: var(--brand); }}
   .report-navigation a:focus-visible {{ outline: 2px solid var(--brand); outline-offset: 2px; }}
+  @media (max-width: 780px) {{
+    .report-navigation {{ padding: .45rem .6rem; gap: .3rem; }}
+    .report-navigation a {{ flex: 1; font-size: .8rem; padding: .25rem; text-align: center; }}
+    .report-navigation strong {{ flex: 1 0 50%; }}
+  }}
 </style>
 </head>
-<body>
-<nav class="report-navigation" aria-label="Reports">{nav_links}</nav>
-<div class="navbar">CalRatio BDT <span class="sub">reports</span></div>
-<div class="hero">
-  <div class="wrap">
-    <h1>CalRatio BDT reports</h1>
-  </div>
-</div>
+<body data-run="run3">
+<div id="local-report">
+<nav class="report-navigation" aria-label="Reports">
+  <strong>CalRatio BDT · Run 3</strong>
+  <button class="run-switch" data-other="run4" hidden>Switch to Run 4</button>
+  <span id="run-status" role="status" hidden>Loading Run 4…</span>
+  {nav_links}
+</nav>
 {sections_html}
-<script>{PLOT_ACTIONS_SCRIPT}</script>
+</div>
+<script>{PLOT_ACTIONS_SCRIPT}{REPORT_TOOLS_SCRIPT}</script>
 <script>
   (() => {{
     const pages = Array.from(document.querySelectorAll('[data-report-page]'));
@@ -124,6 +184,7 @@ def _combined_html(sections: list[tuple[ReportPage, str]]) -> str:
       showReport();
       window.scrollTo(0, 0);
     }}));
+{RUN_SWITCH_SCRIPT}
     window.addEventListener('hashchange', showReport);
     window.addEventListener('popstate', showReport);
     showReport();
