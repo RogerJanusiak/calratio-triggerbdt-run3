@@ -7,6 +7,7 @@ import xgboost as xgb
 from servicex import Sample
 
 from func_adl_servicex_xaodr25 import FADLStream, FuncADLQueryPHYS, cpp_float
+from func_adl_servicex_xaodr25.trigger import tdt_chain_fired
 from func_adl_servicex_xaodr25.xAOD.eventinfo_v1 import EventInfo_v1
 from func_adl_servicex_xaodr25.xAOD.jet_v1 import Jet_v1
 from func_adl_servicex_xaodr25.xAOD.trackparticle_v1 import TrackParticle_v1
@@ -55,7 +56,9 @@ def build_query(config: FetchConfig, is_signal: bool):
     )
 
     trigger = config.active_trigger
-    if trigger:
+    if trigger and config.input_format == "daod":
+        query_preselection = query_preselection.Where(lambda e: tdt_chain_fired(trigger))
+    elif trigger:
         jet_c = c.jets
         query_preselection = query_preselection.Select(
             lambda e: TopLevelEvent(

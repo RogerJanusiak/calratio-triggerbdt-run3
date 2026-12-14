@@ -24,8 +24,9 @@ def test_bad_format():
         FetchConfig(input_format="raw")
 
 
-def test_trigger_only_applies_to_aod():
-    assert FetchConfig(input_format="daod").active_trigger is None
+def test_trigger_defaults_and_opt_out():
+    assert FetchConfig(input_format="daod").active_trigger == "L1_jJ160"
+    assert FetchConfig(input_format="daod", trigger=None).active_trigger is None
     assert FetchConfig(input_format="aod").active_trigger == "HLT_j0_L1jJ160"
     assert FetchConfig(input_format="aod", trigger=None).active_trigger is None
 
@@ -37,8 +38,13 @@ def test_queries_build_for_both_formats():
     for fmt in ("daod", "aod"):
         for sig in (True, False):
             cfg = FetchConfig(input_format=fmt)
-            assert build_query(cfg, sig) is not None
-            assert get_full_query(cfg, sig) is not None
+            fetch = build_query(cfg, sig).generate_selection_string()
+            score = get_full_query(cfg, sig).generate_selection_string()
+            for query in (fetch, score):
+                assert cfg.active_trigger in query
+                assert ("tdt_chain_fired" in query) == (fmt == "daod")
+                assert ("tdt_jet_passed" in query) == (fmt == "aod")
+            assert "passedPreselection" in score
 
 
 def test_missing_width_becomes_nan():

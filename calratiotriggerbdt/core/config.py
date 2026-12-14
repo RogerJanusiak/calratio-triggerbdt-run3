@@ -114,7 +114,9 @@ class FetchConfig:
 
     @property
     def active_trigger(self) -> Optional[str]:
-        return (self.trigger or None) if self.input_format == "aod" else None
+        if self.input_format == "daod" and self.trigger == DEFAULT_AOD_TRIGGER:
+            return "L1_jJ160"
+        return self.trigger or None
 
     def datasets(self) -> list[tuple[str, bool]]:
         return [(d, True) for d in self.signal] + [(d, False) for d in self.background]

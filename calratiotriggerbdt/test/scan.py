@@ -429,5 +429,6 @@ def _combine_datasets(config, score_cuts, datasets, partial, *, full_trigger):
         "per_dataset": per_dataset,
         "fiducial": _llp_fiducial_params(config),
         "preselection_trigger": config.active_trigger,
+        "event_only_trigger": config.input_format == "daod",
         "inclusive_counts": {dataset: partial[name]["inclusive_count"] for name, (dataset, _) in datasets.items()},
     }
