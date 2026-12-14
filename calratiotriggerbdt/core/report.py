@@ -319,6 +319,9 @@ _REPORT_EXTRA_STYLE = """
 """
 
 
+HTML_STYLE += _REPORT_EXTRA_STYLE
+
+
 def write_report(report_path: Path, command: str, title: str, summary_rows, figures, log_text=None, extra_section=""):
     plots_title = "Diagnostic plots" if log_text is not None else "Plots"
     log_section = ""
@@ -347,7 +350,7 @@ def write_report(report_path: Path, command: str, title: str, summary_rows, figu
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
-<style>{HTML_STYLE}{_REPORT_EXTRA_STYLE}</style>
+<style>{HTML_STYLE}</style>
 </head>
 <body>
 <div class="navbar">CalRatio BDT <span class="sub">{html.escape(command)}</span></div>

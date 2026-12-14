@@ -99,7 +99,7 @@ def train(
     log_handler.setLevel(logging.INFO)
     logger.addHandler(log_handler)
     previous_level = logger.level
-    logger.setLevel(logging.INFO)
+    logger.setLevel(min(logger.getEffectiveLevel(), logging.INFO))
 
     try:
         with contextlib.redirect_stdout(_Tee(sys.stdout, log_buffer)):

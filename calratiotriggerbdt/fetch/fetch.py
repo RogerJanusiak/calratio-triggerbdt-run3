@@ -82,50 +82,52 @@ def fetch(
         return
     set_logging(verbosity)
 
-    from calratiotriggerbdt.core.config import (
-        build_fetch_plan,
-        load_config,
-        validate_output_dir,
-    )
-    from .query import load_track_model
+    from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
 
-    config = load_config(config_file)
+    with record_report_debug_logs(report_path if report else None):
+        from calratiotriggerbdt.core.config import (
+            build_fetch_plan,
+            load_config,
+            validate_output_dir,
+        )
+        from .query import load_track_model
 
-    if output_dir is not None:
-        config.output_dir = output_dir
-    select_input_format(config, daod)
-    if max_events is not None:
-        config.max_events = max_events
-    if num_files is not None:
-        config.num_files = num_files
+        config = load_config(config_file)
 
-    config.output_dir.mkdir(parents=True, exist_ok=True)
-    validate_output_dir(config.output_dir)
+        if output_dir is not None:
+            config.output_dir = output_dir
+        select_input_format(config, daod)
+        if max_events is not None:
+            config.max_events = max_events
+        if num_files is not None:
+            config.num_files = num_files
 
-    datasets = config.datasets()
-    if only:
-        datasets = [(d, s) for d, s in datasets if only in d]
-        if not datasets:
-            raise ValueError(f"--only '{only}' matched no datasets in the config")
+        config.output_dir.mkdir(parents=True, exist_ok=True)
+        validate_output_dir(config.output_dir)
 
-    if not config.track_model.exists():
-        raise FileNotFoundError(f"Track-pileup model not found: {config.track_model}")
+        datasets = config.datasets()
+        if only:
+            datasets = [(d, s) for d, s in datasets if only in d]
+            if not datasets:
+                raise ValueError(f"--only '{only}' matched no datasets in the config")
 
-    print(f"Fetching {config.input_format.upper()} jets from {config.containers.jets}")
-    model = load_track_model(config.track_model)
-    plan, n_skip = build_fetch_plan(datasets, config)
-    print(f"{len(plan)} to fetch, {n_skip} already fetched (skipped)")
+        if not config.track_model.exists():
+            raise FileNotFoundError(f"Track-pileup model not found: {config.track_model}")
 
-    n_ok, n_fail, total_jets = run_plan(plan, len(datasets), config, model)
+        print(f"Fetching {config.input_format.upper()} jets from {config.containers.jets}")
+        model = load_track_model(config.track_model)
+        plan, n_skip = build_fetch_plan(datasets, config)
+        print(f"{len(plan)} to fetch, {n_skip} already fetched (skipped)")
 
-    print(f"{n_ok} succeeded, {n_skip} skipped, {n_fail} failed; {total_jets:,} jets in {config.output_dir}")
-    if report:
-        from .check import write_check_report
+        n_ok, n_fail, total_jets = run_plan(plan, len(datasets), config, model)
 
-        outcome = write_check_report(config.output_dir, report_path, config.background_xsec, config.luminosity_fb)
-        if outcome is not None:
-            print(f"{report_path}: {outcome[0]} datasets, {outcome[1]} warnings")
+        print(f"{n_ok} succeeded, {n_skip} skipped, {n_fail} failed; {total_jets:,} jets in {config.output_dir}")
+        if report:
+            from .check import write_check_report
 
+            outcome = write_check_report(config.output_dir, report_path, config.background_xsec, config.luminosity_fb)
+            if outcome is not None:
+                print(f"{report_path}: {outcome[0]} datasets, {outcome[1]} warnings")
 
 if __name__ == "__main__":
     app()

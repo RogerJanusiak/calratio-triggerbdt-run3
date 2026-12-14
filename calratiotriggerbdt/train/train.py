@@ -73,24 +73,26 @@ def train(
 ):
     set_logging(verbosity)
 
-    from calratiotriggerbdt.core.config import load_config
+    from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
 
-    from .training import train as run_train
+    with record_report_debug_logs(report_path if report else None):
+        from calratiotriggerbdt.core.config import load_config
 
-    config = load_config(config_file)
+        from .training import train as run_train
 
-    run_train(
-        input_dir,
-        output,
-        plot_dir,
-        report_path=report_path if report else None,
-        apply_gev_cut=gev_cut,
-        apply_calratio_cut=calratio_cut,
-        background_xsec=config.background_xsec,
-        luminosity_fb=config.luminosity_fb,
-        weight_background=weight_background,
-    )
+        config = load_config(config_file)
 
+        run_train(
+            input_dir,
+            output,
+            plot_dir,
+            report_path=report_path if report else None,
+            apply_gev_cut=gev_cut,
+            apply_calratio_cut=calratio_cut,
+            background_xsec=config.background_xsec,
+            luminosity_fb=config.luminosity_fb,
+            weight_background=weight_background,
+        )
 
 if __name__ == "__main__":
     app()

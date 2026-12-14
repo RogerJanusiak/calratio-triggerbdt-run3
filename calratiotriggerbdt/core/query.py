@@ -37,6 +37,14 @@ class _DeliveryFailures(logging.Filter):
         self.terminal_messages = set()
 
     def filter(self, record):
+        show = self._filter(record)
+        if not show:
+            from calratiotriggerbdt.core.debug_logs import record_suppressed_log
+
+            record_suppressed_log(record)
+        return show
+
+    def _filter(self, record):
         message = record.getMessage()
         # The completion callback and asyncio can repeat the same terminal exception.
         if record.exc_info and str(record.exc_info[1]) in self.terminal_messages:

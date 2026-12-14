@@ -84,7 +84,7 @@ def _ensure_models(veto_model_path, track_model_path) -> None:
 def _run_on_process_pool(jobs, task_args, max_workers, on_worker_activity):
     with ProcessPoolExecutor(max_workers=max_workers) as pool:
         futures = {
-            pool.submit(_process_file, name, dataset, is_signal, file, entries, *task_args): name
+            pool.submit(_process_file_with_logs, name, dataset, is_signal, file, entries, *task_args): name
             for name, dataset, is_signal, file, entries in jobs
         }
         if futures and on_worker_activity is not None:
@@ -93,7 +93,18 @@ def _run_on_process_pool(jobs, task_args, max_workers, on_worker_activity):
             if on_worker_activity is not None:
                 remaining = len(futures) - finished
                 on_worker_activity(min(remaining, max_workers), max_workers)
-            yield futures[future], future.result()
+            result, debug_log = future.result()
+            if debug_log:
+                logging.getLogger(__name__).debug("Worker log for %s:\n%s", futures[future], debug_log)
+            yield futures[future], result
+
+
+def _process_file_with_logs(*args):
+    from calratiotriggerbdt.core.debug_logs import capture_debug_logs
+
+    with capture_debug_logs(echo=False) as logs:
+        result = _process_file(*args)
+    return result, logs.getvalue()
 
 
 def _dataset_weight_scale(
@@ -130,6 +141,7 @@ def _process_file(
             checkpoint.write(checkpoint_dir, name, dataset, file, result)
         return result
     except Exception as exc:
+        logging.getLogger(__name__).exception("Failed to score %s from %s", dataset, file)
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
