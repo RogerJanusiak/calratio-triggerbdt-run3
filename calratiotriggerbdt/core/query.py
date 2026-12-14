@@ -13,6 +13,10 @@ from servicex import dataset as sx_dataset
 from calratiotriggerbdt.core.config import FetchConfig
 
 
+def servicex_name(name: str) -> str:
+    return "run3_triggerbdt_" + name
+
+
 def servicex_dataset(dataset: str, config: FetchConfig):
     num_files = config.num_files_for(dataset)
     files = config.file_lists.get(dataset)

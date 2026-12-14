@@ -201,7 +201,7 @@ def test_run_plan_counts_successes_and_sums_jets(monkeypatch):
     plan = [make_plan_item("a", 1), make_plan_item("b", 2)]
 
     monkeypatch.setattr("calratiotriggerbdt.fetch.query.build_sample", lambda *a, **k: object())
-    monkeypatch.setattr("calratiotriggerbdt.fetch.query.deliver_all", lambda *a, **k: {"a": [], "b": []})
+    monkeypatch.setattr("calratiotriggerbdt.fetch.query.deliver_all", lambda *a, **k: {"run3_triggerbdt_a": [], "run3_triggerbdt_b": []})
     monkeypatch.setattr("calratiotriggerbdt.fetch.driver.run_fetch", lambda *a, **k: 10)
 
     n_ok, n_fail, total_jets = run_plan(plan, n_total=2, config=FetchConfig(), model=None)
@@ -220,7 +220,7 @@ def test_run_plan_continues_after_one_dataset_fails(monkeypatch):
         return 5
 
     monkeypatch.setattr("calratiotriggerbdt.fetch.query.build_sample", lambda *a, **k: object())
-    monkeypatch.setattr("calratiotriggerbdt.fetch.query.deliver_all", lambda *a, **k: {"a": [], "b": []})
+    monkeypatch.setattr("calratiotriggerbdt.fetch.query.deliver_all", lambda *a, **k: {"run3_triggerbdt_a": [], "run3_triggerbdt_b": []})
     monkeypatch.setattr("calratiotriggerbdt.fetch.driver.run_fetch", fake_run_fetch)
 
     n_ok, n_fail, total_jets = run_plan(plan, n_total=2, config=FetchConfig(), model=None)
@@ -234,7 +234,7 @@ def test_run_plan_counts_zero_jets_as_success(monkeypatch):
     plan = [make_plan_item("a", 1)]
 
     monkeypatch.setattr("calratiotriggerbdt.fetch.query.build_sample", lambda *a, **k: object())
-    monkeypatch.setattr("calratiotriggerbdt.fetch.query.deliver_all", lambda *a, **k: {"a": []})
+    monkeypatch.setattr("calratiotriggerbdt.fetch.query.deliver_all", lambda *a, **k: {"run3_triggerbdt_a": []})
     monkeypatch.setattr("calratiotriggerbdt.fetch.driver.run_fetch", lambda *a, **k: 0)
 
     n_ok, n_fail, total_jets = run_plan(plan, n_total=1, config=FetchConfig(), model=None)

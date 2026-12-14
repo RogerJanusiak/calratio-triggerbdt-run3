@@ -12,6 +12,7 @@ app = typer.Typer()
 app.command()(clear)
 
 def run_plan(plan, n_total: int, config, model) -> tuple[int, int, int]:
+    from calratiotriggerbdt.core.query import servicex_name
     from .driver import run_fetch
     from .query import build_sample, deliver_all
 
@@ -25,7 +26,7 @@ def run_plan(plan, n_total: int, config, model) -> tuple[int, int, int]:
     results = deliver_all(samples, config)
     for item in track(plan, description="Processing datasets"):
         try:
-            count = run_fetch(item.dataset, results[item.name], item.info, config, str(item.output), model=model)
+            count = run_fetch(item.dataset, results[servicex_name(item.name)], item.info, config, str(item.output), model=model)
             total_jets += count
             n_ok += 1
             print(f"{item.info.tag}: {count:,} jets")

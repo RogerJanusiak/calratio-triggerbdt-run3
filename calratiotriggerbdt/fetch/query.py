@@ -14,7 +14,7 @@ from func_adl_servicex_xaodr25.xAOD.truthparticle_v1 import TruthParticle_v1
 from func_adl_servicex_xaodr25.xAOD.vertex_v1 import Vertex_v1
 
 from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, DatasetInfo, FetchConfig
-from calratiotriggerbdt.core.query import deliver_all, servicex_dataset, tdt_jet_passed
+from calratiotriggerbdt.core.query import deliver_all, servicex_dataset, servicex_name, tdt_jet_passed
 
 def load_track_model(model_path) -> xgb.Booster:
     logging.info(f"Loading track-pileup model from {model_path}")
@@ -147,7 +147,7 @@ def build_query(config: FetchConfig, is_signal: bool):
 
 def build_sample(name: str, dataset: str, is_signal: bool, config: FetchConfig) -> Sample:
     return Sample(
-        Name=name,
+        Name=servicex_name(name),
         Dataset=servicex_dataset(dataset, config),
         Query=build_query(config, is_signal),
     )
