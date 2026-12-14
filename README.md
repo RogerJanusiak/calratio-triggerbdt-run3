@@ -100,6 +100,8 @@ If the corresponding default test checkpoint directory is absent, the command re
 
 The test command shows progress while checking checkpoints and scoring files. Restored files count toward the total. Interactive runs show active datasets and worker counts, and redirected logs record each completed dataset.
 
+The results report lists every configured dataset beside the ROC, with delivered/requested file counts, aggregate inclusion and any skip reason. Missing datasets or partial deliveries prominently flag the aggregate as incomplete. Unknown requested file counts are marked unverified.
+
 ## `rjbdt pages` - combine the reports into one file
 
 Combines whichever of the three reports above exist (`pages/fetch_report.html`, `pages/train_report.html`, `pages/test_report.html`) into a single self-contained HTML file: one shared header, then each report stacked as its own section with a short "what this page shows" description prepended. Missing reports are skipped. When the default test report is absent, `rjbdt pages` also looks for the legacy `pages/results_report.html`.

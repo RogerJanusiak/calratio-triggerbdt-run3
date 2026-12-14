@@ -264,7 +264,8 @@ def run_scan(
         info = parse_dataset(dataset, is_signal)
         name = queries.dataset_name(i, info.tag)
         expected_files = config.file_lists.get(dataset)
-        requested = (len(expected_files[:config.num_files_for(dataset)])
+        limit = config.num_files_for(dataset)
+        requested = (len(expected_files[:limit] if limit else expected_files)
                      if expected_files is not None else config.num_files_for(dataset))
         delivery = delivered.get(name)
         delivered_files = list(delivery) if delivery is not None and (
@@ -343,6 +344,11 @@ def run_scan(
 
         if on_dataset is not None and completed[name] == file_counts[name]:
             on_dataset(name)
+
+    for name, (dataset, _is_signal) in list(datasets.items()):
+        if partial[name]["inclusive_count"] == 0:
+            status[dataset] = "No held-out events"
+            del datasets[name]
 
     scan = _combine_datasets(config, score_cuts, datasets, partial, full_trigger=False)
     scan["full_trigger"] = _combine_datasets(config, score_cuts, datasets, partial, full_trigger=True)

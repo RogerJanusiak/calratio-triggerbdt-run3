@@ -407,7 +407,7 @@ def test_roc_selector_pairs_each_dataset_with_the_opposite_aggregate(tmp_path):
     assert document.count("<option ") == 5
     assert document.count("data:image/png;base64,") == 8
     assert document.count('alt="Full trigger ROC"') == 4
-    assert ">All datasets except JZ1</option>" in document
+    assert ">Contributing datasets except JZ1 (incomplete coverage)</option>" in document
     assert '<div data-roc-panel="0">' in document
     assert document.count(' hidden><p>') == 4
     assert "No held-out events" in document

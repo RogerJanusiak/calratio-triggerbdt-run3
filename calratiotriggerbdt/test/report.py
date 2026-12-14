@@ -99,9 +99,60 @@ def build_summary_rows(scan: dict) -> list[tuple[str, str]]:
     return rows
 
 
+def build_coverage_section(scan: dict) -> tuple[str, str]:
+    """Describe the actual inputs before presenting any aggregate ROC."""
+    statuses = scan["dataset_status"]
+    coverage = scan.get("file_coverage", {})
+    included = scan["per_dataset"]
+    missing = partial = unknown = 0
+    rows = []
+    for did, status in statuses.items():
+        contributes = did in included
+        missing += not contributes
+        delivered, requested = coverage.get(did, (None, None))
+        is_partial = delivered is not None and requested is not None and delivered < requested
+        partial += bool(is_partial)
+        unknown += requested is None
+        counts = f"{delivered if delivered is not None else 'not recorded'} / {requested if requested is not None else 'unknown'}"
+        detail = status
+        if is_partial:
+            detail += "; partially delivered" if delivered else "; no usable files delivered"
+        elif requested is None:
+            detail += "; file coverage unverified"
+        else:
+            detail += "; full delivery"
+        kind = "signal" if did in scan["signal_datasets"] else "background"
+        cells = (did, kind, counts, "Included" if contributes else "Excluded", detail)
+        rows.append('<tr>' + ''.join(f'<td>{html.escape(cell)}</td>' for cell in cells) + '</tr>')
+
+    incomplete = missing or partial
+    label = ("Contributing datasets (incomplete coverage)" if incomplete else
+             "Contributing datasets (coverage unverified)" if unknown else "All datasets")
+    warning = ""
+    if incomplete:
+        warning = ('<div class="warnings" role="status"><strong>Incomplete dataset coverage.</strong> '
+                   f'{missing} configured dataset(s) excluded; {partial} dataset(s) delivered fewer files than requested. '
+                   'The aggregate ROC and uncertainties use only the contributing inputs below; '
+                   'missing or partially delivered samples can change the background composition.</div>')
+    if unknown:
+        warning += ('<div class="warnings" role="status"><strong>File coverage unverified.</strong> '
+                    f'Requested file counts are unknown for {unknown} dataset(s); '
+                    'complete delivery cannot be confirmed.</div>')
+    section = (f'<div class="dataset-coverage"><h3>Dataset coverage</h3>{warning}'
+               f'<p>{len(included)} of {len(statuses)} configured datasets included in the aggregate. '
+               'File counts describe ServiceX delivery before the held-out event selection.</p>'
+               '<div style="overflow-x:auto"><table style="max-width:none">'
+               '<thead><tr><th scope="col">Dataset</th><th scope="col">Kind</th>'
+               '<th scope="col">Files delivered / requested</th><th scope="col">Aggregate</th>'
+               '<th scope="col">Status / reason</th></tr></thead>'
+               f'<tbody>{"".join(rows)}</tbody></table></div></div>')
+    return section, label
+
+
 def render_report(scan, report_path: Path):
     options = []
     panels = []
+    coverage_section, aggregate_label = build_coverage_section(scan)
 
     def plot(view, did, stage, background_override=None):
         signal, background = view["veto_signal"], view["veto_background"]
@@ -143,9 +194,9 @@ def render_report(scan, report_path: Path):
         hidden = "" if key == 0 else " hidden"
         panels.append(f'<div data-roc-panel="{key}"{hidden}><p>{html.escape(description)}</p>{images}</div>')
 
-    add_panel("All datasets", "All contributing signal and background datasets.")
+    add_panel(aggregate_label, "Contributing signal and background datasets listed in the coverage table above.")
     if "background_without_jz1" in scan:
-        add_panel("All datasets except JZ1",
+        add_panel(aggregate_label.replace("datasets", "datasets except JZ1", 1),
                   "All contributing signals, with JZ1 excluded from background acceptance.", without_jz1=True)
     for did, status in scan["dataset_status"].items():
         is_signal = did in scan["signal_datasets"]
@@ -160,6 +211,7 @@ def render_report(scan, report_path: Path):
             add_panel(label, description, did)
 
     section = (f'<section class="card"><h2>Event-level ROC</h2>'
+               f'{coverage_section}'
                f'<label for="roc-dataset">Dataset </label><select id="roc-dataset">{"".join(options)}</select>'
                f'{"".join(panels)}'
                """<script>
