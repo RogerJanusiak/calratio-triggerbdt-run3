@@ -95,6 +95,8 @@ class DatasetSummary:
     n_passes_both: int
     sum_weight_total: float
     warnings: list[str] = field(default_factory=list)
+    dataset: str = ""
+    dsid: int = -1
 
 
 def summarize_dataset(label: str, rows: ak.Array, meta: dict) -> DatasetSummary:
@@ -138,6 +140,8 @@ def summarize_dataset(label: str, rows: ak.Array, meta: dict) -> DatasetSummary:
         n_passes_both=n_passes_both,
         sum_weight_total=meta.get("sum_weight_total", 0.0),
         warnings=warnings,
+        dataset=meta.get("dataset") or "",
+        dsid=meta.get("dsid") or -1,
     )
 
 
@@ -346,6 +350,54 @@ def _plots_html(figures: dict[str, Figure]) -> str:
     return f'  <div class="card">\n    <div class="plots">\n{cells}\n    </div>\n  </div>'
 
 
+def _rucio_name(dataset: str) -> str:
+    return dataset if ":" in dataset else "Unavailable"
+
+
+def _dataset_identity(summary: DatasetSummary) -> str:
+    did = _rucio_name(summary.dataset)
+    local = ""
+    if summary.dataset and summary.dataset != did:
+        local = f"<p>Local key: <code>{html.escape(summary.dataset)}</code></p>"
+    dsid = str(summary.dsid) if summary.dsid > 0 else "Unavailable"
+    return (
+        f'<p>Rucio dataset: <code style="overflow-wrap:anywhere">{html.escape(did)}</code></p>'
+        f'{local}<p>DSID: {dsid}</p>'
+    )
+
+
+def _datasets_html(summaries: list[DatasetSummary], background_xsec: dict[int, dict]) -> str:
+    cards = []
+    for summary in summaries:
+        kind = "signal" if summary.is_signal else "background"
+        entry = background_xsec.get(summary.dsid, {}) if not summary.is_signal else {}
+        normalization = "".join(
+            f"<tr><td>{label}</td><td>{html.escape(str(entry[key]))}</td></tr>"
+            for key, label in (
+                ("cross_section_pb", "Cross section (pb)"),
+                ("filter_efficiency", "Filter efficiency"),
+                ("k_factor", "K-factor"),
+            )
+            if key in entry
+        )
+        cards.append(
+            f'<article class="card"><h2>{html.escape(summary.label)}'
+            f'<span class="badge badge--{kind}">{kind}</span></h2>'
+            f'{_dataset_identity(summary)}'
+            f'<details><summary>Events: {summary.n_events:,} · Jets: {summary.n_jets:,}'
+            f' · Warnings: {len(summary.warnings)}</summary>'
+            f'{_summary_table_html(summary)}'
+            + (f"<table>{normalization}</table>" if normalization else "")
+            + "</details></article>"
+        )
+    return (
+        '<main><div class="wrap"><h1>Datasets</h1>'
+        f'<p>{len(cards)} fetched datasets. Expand a summary for jet labels, trigger pass '
+        'counts, weights, warnings and available background normalization values.</p>'
+        + "\n".join(cards) + "</div></main>"
+    )
+
+
 def _panel_html(
     key: str, title: str, summary: DatasetSummary, figures: dict[str, Figure], kind: str = ""
 ) -> str:
@@ -356,6 +408,7 @@ def _panel_html(
         f'<section class="panel" id="panel-{html.escape(key)}">\n'
         f'  <div class="card">\n'
         f"    <h2>{html.escape(title)}{badge}</h2>\n"
+        f"{_dataset_identity(summary) if kind else ''}"
         f"{_summary_table_html(summary)}\n"
         f"  </div>\n"
         f"{_plots_html(figures)}\n"
@@ -470,6 +523,7 @@ def render_html_report(
 {chr(10).join(panels)}
   </div>
 </main>
+<template id="dataset-catalog">{_datasets_html(dataset_summaries, background_xsec)}</template>
 <script>{SAMPLE_PICKER_SCRIPT}</script>
 <script>{PLOT_ACTIONS_SCRIPT}</script>
 </body>

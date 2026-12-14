@@ -143,13 +143,25 @@ def combine_reports(
     inputs = {"fetch": fetch_report, "train": train_report, "results": results_report}
 
     sections: list[tuple[ReportPage, str]] = []
+    catalog = ""
     for page in PAGES:
         path = inputs[page.key]
         if path is None or not path.exists():
             continue
         document = path.read_text(encoding="utf-8")
+        if page.key == "fetch":
+            # Carry the exact fetch snapshot, even when combining reports on another machine.
+            before, marker, rest = document.partition('<template id="dataset-catalog">')
+            if marker:
+                catalog, end, after = rest.partition("</template>")
+                if not end:
+                    raise ValueError("Incomplete dataset catalog in fetch report")
+                document = before + after
         document = _inject_blurb(document, page.description)
         sections.append((page, _extract_section(document)))
+
+    if catalog:
+        sections.append((ReportPage("datasets", "Datasets", ""), catalog))
 
     if not sections:
         return []
