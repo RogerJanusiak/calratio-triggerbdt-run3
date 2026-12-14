@@ -64,7 +64,7 @@ def _extract_section(document: str) -> str:
 
 
 def _combined_html(sections: list[tuple[ReportPage, str]]) -> str:
-    from calratiotriggerbdt.core.report import HTML_STYLE
+    from calratiotriggerbdt.core.report import HTML_STYLE, PLOT_ACTIONS_SCRIPT
 
     nav_links = " &middot; ".join(f'<a href="#{page.key}">{html.escape(page.title)}</a>' for page, _body in sections)
     sections_html = "\n".join(
@@ -89,6 +89,7 @@ def _combined_html(sections: list[tuple[ReportPage, str]]) -> str:
   </div>
 </div>
 {sections_html}
+<script>{PLOT_ACTIONS_SCRIPT}</script>
 </body>
 </html>
 """

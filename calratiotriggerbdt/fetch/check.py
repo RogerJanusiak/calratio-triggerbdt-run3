@@ -16,7 +16,7 @@ from matplotlib.figure import Figure  # noqa: E402
 
 from rich.progress import Progress
 
-from calratiotriggerbdt.core.report import SAMPLE_PICKER_SCRIPT, HTML_STYLE, build_background_pt_figure, figure_to_data_uri  # noqa: E402
+from calratiotriggerbdt.core.report import SAMPLE_PICKER_SCRIPT, PLOT_ACTIONS_SCRIPT, HTML_STYLE, build_background_pt_figure, figure_to_data_uri  # noqa: E402
 from calratiotriggerbdt.core.weighting import (  # noqa: E402
     cross_section_weight,
     per_dsid_normalized_weight,
@@ -469,6 +469,7 @@ def render_html_report(
   </div>
 </main>
 <script>{SAMPLE_PICKER_SCRIPT}</script>
+<script>{PLOT_ACTIONS_SCRIPT}</script>
 </body>
 </html>
 """
