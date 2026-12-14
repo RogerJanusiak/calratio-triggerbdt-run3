@@ -21,6 +21,22 @@ Install it editable into your venv:
 pip install -e ".[dev]"
 ```
 
+## Versions and saved logs
+
+The package version is defined in `calratiotriggerbdt/__init__.py`; setuptools uses that same value for package metadata. Each fetch, train and test report records its run version and package version, along with full debug logs, stdout and stderr. Debug capture does not require `-vv`.
+
+The run version defaults to the package version. Override it independently for a command:
+
+```bash
+rjbdt fetch --version 1.0.0-study1
+rjbdt train --version 1.0.0-study1
+rjbdt test --version 1.0.0-study1
+```
+
+ServiceX sample names include that run version, for example `run3_triggerbdt_1.0.0-study1_0001_JZ2`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
+
+Release tags must exactly match the package version, for example `1.0.0` (without a `v` prefix). The release workflow checks this match and creates a GitHub release when a matching numeric version tag is pushed. A command's `--version` label does not change the package or release version.
+
 ## `rjbdt fetch` - pull training data from ServiceX
 
 Reads a YAML config listing signal/background datasets, submits them to ServiceX, scores tracks with the track-pileup model, and writes one parquet (plus a `_n_events.json` metadata sidecar) per dataset.

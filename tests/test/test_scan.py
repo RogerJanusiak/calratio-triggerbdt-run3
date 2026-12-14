@@ -1,3 +1,5 @@
+from calratiotriggerbdt import __version__
+
 import json
 from unittest.mock import patch
 
@@ -248,7 +250,7 @@ def test_scan_continues_after_missing_training_metadata(tmp_path):
 
     metadata = tmp_path / f"{sanitize_for_filename(second)}_n_events.json"
     metadata.write_text(json.dumps({"dataset": second, "n_events": 0, "reserved_events": []}))
-    delivered = {"run3_triggerbdt_0001_mH1_mS1_ct1": ["unused.root"], "run3_triggerbdt_0002_mH1_mS1_ct1": []}
+    delivered = {f"run3_triggerbdt_{__version__}_0001_mH1_mS1_ct1": ["unused.root"], f"run3_triggerbdt_{__version__}_0002_mH1_mS1_ct1": []}
     scan = run_scan(cfg, np.array([0.5]), delivered)
     assert scan["dataset_status"] == {
         first: "Skipped due to missing training metadata",
@@ -343,7 +345,7 @@ def test_both_background_denominators_from_inclusive_checkpoints(tmp_path):
     )
     delivered = {}
     for index, dataset in enumerate(datasets, 1):
-        name = f"run3_triggerbdt_000{index}_JZ{index}"
+        name = f"run3_triggerbdt_{__version__}_000{index}_JZ{index}"
         delivered[name] = ["cached.root"]
         counter = WeightedCounter()
         counter.add(np.ones(100), [np.arange(100) < (1 if index == 1 else 10)])

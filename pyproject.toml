@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "calratiotriggerbdt"
-version = "0.1.0"
+dynamic = ["version"]
 requires-python = ">=3.10"
 dependencies = [
     "typer",
@@ -32,6 +32,9 @@ rjbdt = "calratiotriggerbdt.cli:app"
 
 [tool.setuptools.packages.find]
 include = ["calratiotriggerbdt", "calratiotriggerbdt.*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "calratiotriggerbdt.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

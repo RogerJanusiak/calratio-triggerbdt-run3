@@ -79,7 +79,11 @@ def record_report_debug_logs(report_path):
     path = Path(report_path)
     previous = path.stat().st_mtime_ns if path.exists() else None
     with capture_debug_logs() as logs:
+        from calratiotriggerbdt import __version__
+        from calratiotriggerbdt.core.versioning import get_run_version
+
         print(f"Run started: {datetime.now(timezone.utc).isoformat()}", file=logs)
+        print(f"Run version: {get_run_version()}; Package version: {__version__}", file=logs)
         print(f"Command: {sys.argv!r}\nWorking directory: {Path.cwd()}", file=logs)
         try:
             yield

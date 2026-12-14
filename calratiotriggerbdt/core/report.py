@@ -3,6 +3,8 @@ import html
 import io
 from pathlib import Path
 
+from calratiotriggerbdt.core.versioning import version_metadata_html
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -357,6 +359,7 @@ def write_report(report_path: Path, command: str, title: str, summary_rows, figu
 <div class="hero">
   <div class="wrap">
     <h1>{html.escape(title)}</h1>
+    {version_metadata_html()}
   </div>
 </div>
 <main>

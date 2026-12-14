@@ -67,6 +67,9 @@ def train(
         "unweighted). Validation is always cross-section-weighted "
         "regardless of this setting.",
     ),
+    version: Optional[str] = typer.Option(
+        None, "--version", help="Version recorded in reports and ServiceX names (default: package version).",
+    ),
     verbosity: int = typer.Option(
         0, "--verbose", "-v", count=True, help="-v for INFO, -vv for DEBUG"
     ),
@@ -74,8 +77,9 @@ def train(
     set_logging(verbosity)
 
     from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
+    from calratiotriggerbdt.core.versioning import using_run_version
 
-    with record_report_debug_logs(report_path if report else None):
+    with using_run_version(version), record_report_debug_logs(report_path if report else None):
         from calratiotriggerbdt.core.config import load_config
 
         from .training import train as run_train

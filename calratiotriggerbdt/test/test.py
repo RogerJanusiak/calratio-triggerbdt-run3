@@ -60,14 +60,18 @@ def test(
         help="Reuse per-file results already in --checkpoint-dir. --no-resume rescores "
         "everything, still writing checkpoints as it goes",
     ),
+    version: Optional[str] = typer.Option(
+        None, "--version", help="Version recorded in reports and ServiceX names (default: package version).",
+    ),
     verbosity: int = typer.Option(0, "--verbose", "-v", count=True, help="-v for INFO, -vv for DEBUG"),
 ):
     """Score the veto BDT and the current trigger emulation on held-out data, and write a report."""
     set_logging(verbosity)
 
     from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
+    from calratiotriggerbdt.core.versioning import using_run_version
 
-    with record_report_debug_logs(report_path if not fetch_only else None):
+    with using_run_version(version), record_report_debug_logs(report_path if not fetch_only else None):
         from dataclasses import replace
 
         import calratiotriggerbdt.test.queries as queries

@@ -49,8 +49,9 @@ def test_unchanged_report_is_not_relabelled_with_logs_from_failed_run(tmp_path):
     assert path.read_text() == 'previous report'
 
 
+@pytest.mark.parametrize('version', [None, '2.3.4-study'])
 @pytest.mark.parametrize('command', ['fetch', 'train', 'test'])
-def test_each_command_embeds_full_debug_and_console_logs(monkeypatch, tmp_path, command):
+def test_each_command_embeds_full_debug_and_console_logs(monkeypatch, tmp_path, command, version):
     from calratiotriggerbdt.cli import app
 
     monkeypatch.chdir(tmp_path)
@@ -84,9 +85,14 @@ def test_each_command_embeds_full_debug_and_console_logs(monkeypatch, tmp_path, 
         monkeypatch.setattr('calratiotriggerbdt.test.scan.run_scan', lambda *args, **kwargs: {})
         monkeypatch.setattr('calratiotriggerbdt.test.report.render_report', write_fake_report)
         args = ['test', '--model', str(model)]
-    result = CliRunner().invoke(app, [*args, '--report-path', str(path)])
+    version_args = [] if version is None else ['--version', version]
+    result = CliRunner().invoke(app, [*args, '--report-path', str(path), *version_args])
     assert result.exit_code == 0, result.output
     document = path.read_text()
+    from calratiotriggerbdt import __version__
+    assert f'data-run-version="{version or __version__}"' in document
+    assert f'data-package-version="{__version__}"' in document
+    assert f'Run version: {version or __version__}; Package version: {__version__}' in document
     assert document.count('<h2>Full debug logs</h2>') == 1
     for text in ['private debug detail &lt;tag&gt;', 'run stdout', 'run stderr',
                  'after report generation', 'Run started:', 'Run finished:']:
