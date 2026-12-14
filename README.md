@@ -11,7 +11,7 @@ The `rjbdt` CLI fetches training data, trains the per-jet veto BDT, scores held-
 | Current trigger and BDT decisions | [calratiotriggerbdt/test/base_emulation.py](calratiotriggerbdt/test/base_emulation.py), [calratiotriggerbdt/test/veto_emulation.py](calratiotriggerbdt/test/veto_emulation.py) |
 | Event counts and JZ normalization | `_score_file` and `_combine_datasets` in [calratiotriggerbdt/test/scan.py](calratiotriggerbdt/test/scan.py), [calratiotriggerbdt/core/weighting.py](calratiotriggerbdt/core/weighting.py) |
 
-The Python package lives in `calratiotriggerbdt/`. The [jet veto model](models/veto_bdt_xgb.json) is the default training output and scoring input. For track scores, the editable checkout reads `../calratio-trackbdt/models/track_pileup_xgb.json` from the sibling repository.
+The Python package lives in `calratiotriggerbdt/`. The [jet veto model](models/veto_bdt_xgb.json) is the default training output and scoring input. For track scores, the editable checkout reads `../calratio-trackbdt-run3/models/track_pileup_xgb.json` from the sibling repository.
 
 ## Setup
 
