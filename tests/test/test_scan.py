@@ -1,3 +1,5 @@
+from calratiotriggerbdt import __version__
+
 import json
 from unittest.mock import patch
 
@@ -248,7 +250,7 @@ def test_scan_continues_after_missing_training_metadata(tmp_path):
 
     metadata = tmp_path / f"{sanitize_for_filename(second)}_n_events.json"
     metadata.write_text(json.dumps({"dataset": second, "n_events": 0, "reserved_events": []}))
-    delivered = {"0001_mH1_mS1_ct1": ["unused.root"], "0002_mH1_mS1_ct1": []}
+    delivered = {f"run3_triggerbdt_{__version__}_0001_mH1_mS1_ct1": ["unused.root"], f"run3_triggerbdt_{__version__}_0002_mH1_mS1_ct1": []}
     scan = run_scan(cfg, np.array([0.5]), delivered)
     assert scan["dataset_status"] == {
         first: "Skipped due to missing training metadata",
@@ -343,7 +345,7 @@ def test_both_background_denominators_from_inclusive_checkpoints(tmp_path):
     )
     delivered = {}
     for index, dataset in enumerate(datasets, 1):
-        name = f"000{index}_JZ{index}"
+        name = f"run3_triggerbdt_{__version__}_000{index}_JZ{index}"
         delivered[name] = ["cached.root"]
         counter = WeightedCounter()
         counter.add(np.ones(100), [np.arange(100) < (1 if index == 1 else 10)])
@@ -405,7 +407,7 @@ def test_roc_selector_pairs_each_dataset_with_the_opposite_aggregate(tmp_path):
     assert document.count("<option ") == 5
     assert document.count("data:image/png;base64,") == 8
     assert document.count('alt="Full trigger ROC"') == 4
-    assert ">All datasets except JZ1</option>" in document
+    assert ">Contributing datasets except JZ1 (incomplete coverage)</option>" in document
     assert '<div data-roc-panel="0">' in document
     assert document.count(' hidden><p>') == 4
     assert "No held-out events" in document

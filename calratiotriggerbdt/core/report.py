@@ -3,6 +3,8 @@ import html
 import io
 from pathlib import Path
 
+from calratiotriggerbdt.core.versioning import version_metadata_html
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -200,6 +202,31 @@ HTML_STYLE = """
     overflow: hidden;
   }
   figure img { display: block; width: 100%; }
+  .plot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+  .plot-actions button, .plot-actions a {
+    background: var(--raised);
+    color: var(--text);
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    padding: 0.3rem 0.65rem;
+    font: inherit;
+    font-size: 0.85rem;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .plot-actions button:focus-visible, .plot-actions a:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  .plot-actions button:disabled { opacity: 0.6; cursor: wait; }
+  .plot-status { color: var(--muted); font-size: 0.8rem; }
   figcaption {
     font-size: 0.78rem;
     color: var(--muted);
@@ -226,6 +253,56 @@ SAMPLE_PICKER_SCRIPT = """
 """
 
 
+PLOT_ACTIONS_SCRIPT = """
+  (() => {
+    document.querySelectorAll('figure').forEach(figure => {
+      const image = figure.querySelector('img');
+      if (!image || figure.querySelector('.plot-actions')) return;
+
+      const name = image.alt || 'plot';
+      const toolbar = document.createElement('div');
+      toolbar.className = 'plot-actions';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'Copy';
+      copy.setAttribute('aria-label', 'Copy ' + name + ' image');
+      const download = document.createElement('a');
+      download.textContent = 'Download';
+      download.href = image.src;
+      download.download = (name.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || 'plot') + '.png';
+      download.setAttribute('aria-label', 'Download ' + name + ' as PNG');
+      const status = document.createElement('span');
+      status.className = 'plot-status';
+      status.setAttribute('role', 'status');
+      toolbar.append(copy, download, status);
+      figure.append(toolbar);
+
+      copy.addEventListener('click', async () => {
+        status.textContent = '';
+        if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) {
+          status.textContent = 'Image copying is unavailable here. Use Download, or open over HTTPS/localhost.';
+          return;
+        }
+        copy.disabled = true;
+        try {
+          // Start the clipboard write during the click to preserve user activation in Safari.
+          const png = fetch(image.src).then(response => {
+            if (!response.ok) throw new Error('Could not read plot');
+            return response.blob();
+          });
+          await navigator.clipboard.write([new ClipboardItem({'image/png': png})]);
+          status.textContent = 'Copied!';
+        } catch (error) {
+          status.textContent = 'Could not copy image. Allow clipboard access or use Download.';
+        } finally {
+          copy.disabled = false;
+        }
+      });
+    });
+  })();
+"""
+
+
 _REPORT_EXTRA_STYLE = """
   pre.log {
     background: var(--surface-alt);
@@ -242,6 +319,9 @@ _REPORT_EXTRA_STYLE = """
                  "Liberation Mono", monospace;
   }
 """
+
+
+HTML_STYLE += _REPORT_EXTRA_STYLE
 
 
 def write_report(report_path: Path, command: str, title: str, summary_rows, figures, log_text=None, extra_section=""):
@@ -272,13 +352,14 @@ def write_report(report_path: Path, command: str, title: str, summary_rows, figu
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
-<style>{HTML_STYLE}{_REPORT_EXTRA_STYLE}</style>
+<style>{HTML_STYLE}</style>
 </head>
 <body>
 <div class="navbar">CalRatio BDT <span class="sub">{html.escape(command)}</span></div>
 <div class="hero">
   <div class="wrap">
     <h1>{html.escape(title)}</h1>
+    {version_metadata_html()}
   </div>
 </div>
 <main>
@@ -294,6 +375,7 @@ def write_report(report_path: Path, command: str, title: str, summary_rows, figu
 {log_section}
   </div>
 </main>
+<script>{PLOT_ACTIONS_SCRIPT}</script>
 </body>
 </html>
 """

@@ -11,7 +11,7 @@ The `rjbdt` CLI fetches training data, trains the per-jet veto BDT, scores held-
 | Current trigger and BDT decisions | [calratiotriggerbdt/test/base_emulation.py](calratiotriggerbdt/test/base_emulation.py), [calratiotriggerbdt/test/veto_emulation.py](calratiotriggerbdt/test/veto_emulation.py) |
 | Event counts and JZ normalization | `_score_file` and `_combine_datasets` in [calratiotriggerbdt/test/scan.py](calratiotriggerbdt/test/scan.py), [calratiotriggerbdt/core/weighting.py](calratiotriggerbdt/core/weighting.py) |
 
-The Python package lives in `calratiotriggerbdt/`. The [jet veto model](models/veto_bdt_xgb.json) is the default training output and scoring input. For track scores, the editable checkout reads `../calratio-trackbdt/models/track_pileup_xgb.json` from the sibling repository.
+The Python package lives in `calratiotriggerbdt/`. The [jet veto model](models/veto_bdt_xgb.json) is the default training output and scoring input. For track scores, the editable checkout reads `../calratio-trackbdt-run3/models/track_pileup_xgb.json` from the sibling repository.
 
 ## Setup
 
@@ -20,6 +20,22 @@ Install it editable into your venv:
 ```bash
 pip install -e ".[dev]"
 ```
+
+## Versions and saved logs
+
+The package version is defined in `calratiotriggerbdt/__init__.py`; setuptools uses that same value for package metadata. Each fetch, train and test report records its run version and package version, along with full debug logs, stdout and stderr. Debug capture does not require `-vv`.
+
+The run version defaults to the package version. Override it independently for a command:
+
+```bash
+rjbdt fetch --version 1.1.0-study1
+rjbdt train --version 1.1.0-study1
+rjbdt test --version 1.1.0-study1
+```
+
+ServiceX sample names include that run version, for example `run3_triggerbdt_1.1.0-study1_0001_JZ2`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
+
+Release tags must exactly match the package version, for example `1.1.0` (without a `v` prefix). The release workflow checks this match and creates a GitHub release when a matching numeric version tag is pushed. A command's `--version` label does not change the package or release version.
 
 ## `rjbdt fetch` - pull training data from ServiceX
 
@@ -70,9 +86,9 @@ rjbdt test
 rjbdt test --limited-events
 ```
 
-The default config ships with its AOD file lists. Fetch requests two files per signal dataset and 50, 24 and four files for JZ1, JZ2 and JZ3 respectively. The bounded results run multiplies these limits by three, capped at the available inputs.
+The default config ships with its AOD file lists. Fetch requests two files per signal dataset, 24 files for JZ2 and four files for JZ3. JZ1 is excluded from the default samples and bundled file lists. The bounded results run multiplies these limits by three, capped at the available inputs.
 
-Running `rjbdt test` uses all held-out events by default. Each dataset selection shows a full-trigger ROC (all held-out events in the denominator) and an after-preselection ROC (events passing the seed, with a fiducial LLP required for signal). Both use the same passing events and show the current trigger. The “All datasets except JZ1” option shows both ROCs with all contributing signal datasets.
+Running `rjbdt test` uses all held-out events by default. Each dataset selection shows a full-trigger ROC (all held-out events in the denominator) and an after-preselection ROC (events passing the seed, with a fiducial LLP required for signal). Both use the same passing events and show the current trigger.
 
 The scoring query retains generator weights, event IDs and the preselection decision for both classes, including LLP truth for signal failing the seed. Training IDs are excluded before counting either denominator. Each JZ slice is normalized using its inclusive held-out generator weight and expected yield. Its selected yield therefore includes the preselection fraction once. Signal datasets contribute equally in each view. Selected-only checkpoints lack the inclusive signal denominator. Dual-ROC runs use a separate checkpoint directory.
 
@@ -83,6 +99,8 @@ Each file's contribution is written to `--checkpoint-dir` (default `test_checkpo
 If the corresponding default test checkpoint directory is absent, the command reuses the existing `results_checkpoints_inclusive_*` directory. Pass `--no-resume` to rescore everything (still writing checkpoints), or delete the directory. Changing the score cuts or the veto model makes existing checkpoints meaningless, so a manifest of those inputs is verified on resume and a mismatch is refused rather than silently mixed.
 
 The test command shows progress while checking checkpoints and scoring files. Restored files count toward the total. Interactive runs show active datasets and worker counts, and redirected logs record each completed dataset.
+
+The results report lists every configured dataset beside the ROC, with delivered/requested file counts, aggregate inclusion and any skip reason. Missing datasets or partial deliveries prominently flag the aggregate as incomplete. Unknown requested file counts are marked unverified.
 
 ## `rjbdt pages` - combine the reports into one file
 

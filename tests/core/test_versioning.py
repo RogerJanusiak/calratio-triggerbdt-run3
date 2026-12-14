@@ -1,0 +1,71 @@
+import pytest
+import typer
+
+from calratiotriggerbdt import __version__
+from calratiotriggerbdt.core.config import FetchConfig
+from calratiotriggerbdt.core.query import servicex_name
+from calratiotriggerbdt.core.report import write_report
+from calratiotriggerbdt.core.versioning import get_run_version, using_run_version, validate_release_tag
+from calratiotriggerbdt.fetch.query import build_sample
+from calratiotriggerbdt.test.queries import build_samples, dataset_name
+
+
+def test_run_version_defaults_to_package_version():
+    assert get_run_version() == __version__
+    assert servicex_name('0001_JZ2') == f'run3_triggerbdt_{__version__}_0001_JZ2'
+
+
+def test_override_versions_both_query_paths_and_result_lookup_names():
+    config = FetchConfig(background=['mc:mc.801167.JZ2'])
+    with using_run_version('2.3.4-study'):
+        expected = 'run3_triggerbdt_2.3.4-study_0001_JZ2'
+        assert build_sample('0001_JZ2', config.background[0], False, config).Name == expected
+        assert build_samples(config)[0].Name == expected
+        assert dataset_name(1, 'JZ2') == expected
+        assert servicex_name('preselection_0') == 'run3_triggerbdt_2.3.4-study_preselection_0'
+    assert get_run_version() == __version__
+
+
+@pytest.mark.parametrize('version', ['', 'a/b', '../1.0', '1.0 space', '<script>', '1.0\n'])
+def test_invalid_run_versions_are_rejected_before_queries(version):
+    with pytest.raises(typer.BadParameter), using_run_version(version):
+        pytest.fail('invalid version was accepted')
+    assert get_run_version() == __version__
+
+
+def test_run_version_restored_after_failure():
+    with pytest.raises(RuntimeError), using_run_version('test-run'):
+        raise RuntimeError('failed')
+    assert get_run_version() == __version__
+
+
+def test_release_tag_must_match_actual_package_even_during_override():
+    with using_run_version('experimental'):
+        assert validate_release_tag(__version__) == __version__
+        for tag in [f'v{__version__}', f'v.{__version__}', 'experimental', '0.0.0']:
+            with pytest.raises(ValueError, match='must match package version'):
+                validate_release_tag(tag)
+
+
+def test_combining_preserves_each_steps_version_and_debug_logs(tmp_path):
+    from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
+    from calratiotriggerbdt.pages.combine import combine_reports
+
+    paths = []
+    for command, version in [('fetch', '1.0.0'), ('train', '2.0.0'), ('test', '3.0.0')]:
+        path = tmp_path / f'{command}.html'
+        with using_run_version(version), record_report_debug_logs(path):
+            print(f'{command} debug output')
+            write_report(path, command, command, [], {})
+        paths.append(path)
+    output = tmp_path / 'combined.html'
+    combine_reports(*paths, output)
+    document = output.read_text()
+    for command, version in [('fetch', '1.0.0'), ('train', '2.0.0'), ('test', '3.0.0')]:
+        assert f'data-run-version="{version}"' in document
+        assert f'{command} debug output' in document
+    assert document.count('<h2>Full debug logs</h2>') == 3
+    assert '<nav class="report-navigation"' in document
+    assert '<section id="fetch" data-report-page>' in document
+    assert '<section id="train" data-report-page hidden>' in document
+    assert '<section id="results" data-report-page hidden>' in document

@@ -15,8 +15,9 @@ import matplotlib.pyplot as plt  # noqa: E402 - backend must be set before this 
 from matplotlib.figure import Figure  # noqa: E402
 
 from rich.progress import Progress
+from calratiotriggerbdt.core.versioning import version_metadata_html
 
-from calratiotriggerbdt.core.report import SAMPLE_PICKER_SCRIPT, HTML_STYLE, build_background_pt_figure, figure_to_data_uri  # noqa: E402
+from calratiotriggerbdt.core.report import SAMPLE_PICKER_SCRIPT, PLOT_ACTIONS_SCRIPT, HTML_STYLE, build_background_pt_figure, figure_to_data_uri  # noqa: E402
 from calratiotriggerbdt.core.weighting import (  # noqa: E402
     cross_section_weight,
     per_dsid_normalized_weight,
@@ -451,6 +452,7 @@ def render_html_report(
 <div class="hero">
   <div class="wrap">
     <h1>Fetch report</h1>
+    {version_metadata_html()}
     <div class="meta">{html.escape(str(output_dir))}</div>
     <div class="meta">{len(dataset_summaries)} datasets &middot; {warning_note}</div>
   </div>
@@ -469,6 +471,7 @@ def render_html_report(
   </div>
 </main>
 <script>{SAMPLE_PICKER_SCRIPT}</script>
+<script>{PLOT_ACTIONS_SCRIPT}</script>
 </body>
 </html>
 """

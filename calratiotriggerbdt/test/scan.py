@@ -84,7 +84,7 @@ def _ensure_models(veto_model_path, track_model_path) -> None:
 def _run_on_process_pool(jobs, task_args, max_workers, on_worker_activity):
     with ProcessPoolExecutor(max_workers=max_workers) as pool:
         futures = {
-            pool.submit(_process_file, name, dataset, is_signal, file, entries, *task_args): name
+            pool.submit(_process_file_with_logs, name, dataset, is_signal, file, entries, *task_args): name
             for name, dataset, is_signal, file, entries in jobs
         }
         if futures and on_worker_activity is not None:
@@ -93,7 +93,18 @@ def _run_on_process_pool(jobs, task_args, max_workers, on_worker_activity):
             if on_worker_activity is not None:
                 remaining = len(futures) - finished
                 on_worker_activity(min(remaining, max_workers), max_workers)
-            yield futures[future], future.result()
+            result, debug_log = future.result()
+            if debug_log:
+                logging.getLogger(__name__).debug("Worker log for %s:\n%s", futures[future], debug_log)
+            yield futures[future], result
+
+
+def _process_file_with_logs(*args):
+    from calratiotriggerbdt.core.debug_logs import capture_debug_logs
+
+    with capture_debug_logs(echo=False) as logs:
+        result = _process_file(*args)
+    return result, logs.getvalue()
 
 
 def _dataset_weight_scale(
@@ -130,6 +141,7 @@ def _process_file(
             checkpoint.write(checkpoint_dir, name, dataset, file, result)
         return result
     except Exception as exc:
+        logging.getLogger(__name__).exception("Failed to score %s from %s", dataset, file)
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
@@ -252,7 +264,8 @@ def run_scan(
         info = parse_dataset(dataset, is_signal)
         name = queries.dataset_name(i, info.tag)
         expected_files = config.file_lists.get(dataset)
-        requested = (len(expected_files[:config.num_files_for(dataset)])
+        limit = config.num_files_for(dataset)
+        requested = (len(expected_files[:limit] if limit else expected_files)
                      if expected_files is not None else config.num_files_for(dataset))
         delivery = delivered.get(name)
         delivered_files = list(delivery) if delivery is not None and (
@@ -331,6 +344,11 @@ def run_scan(
 
         if on_dataset is not None and completed[name] == file_counts[name]:
             on_dataset(name)
+
+    for name, (dataset, _is_signal) in list(datasets.items()):
+        if partial[name]["inclusive_count"] == 0:
+            status[dataset] = "No held-out events"
+            del datasets[name]
 
     scan = _combine_datasets(config, score_cuts, datasets, partial, full_trigger=False)
     scan["full_trigger"] = _combine_datasets(config, score_cuts, datasets, partial, full_trigger=True)

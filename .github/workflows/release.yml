@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]*']
+  release:
+    types: [published, edited]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Verify release tag matches package version
+        run: |
+          python - <<'PY'
+          import os
+          from calratiotriggerbdt.core.versioning import validate_release_tag
+          validate_release_tag(os.environ['RELEASE_TAG'])
+          PY
+      - name: Create matching GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "$RELEASE_TAG" --generate-notes
+          fi

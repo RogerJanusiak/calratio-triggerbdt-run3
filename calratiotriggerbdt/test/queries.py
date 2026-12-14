@@ -13,7 +13,7 @@ from func_adl_servicex_xaodr25.xAOD.truthparticle_v1 import TruthParticle_v1
 from func_adl_servicex_xaodr25.xAOD.vertex_v1 import Vertex_v1
 
 from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, FetchConfig, parse_dataset
-from calratiotriggerbdt.core.query import deliver_all, servicex_dataset, tdt_jet_passed
+from calratiotriggerbdt.core.query import deliver_all, servicex_dataset, servicex_name, tdt_jet_passed
 
 MIN_JET_PT_GEV = 30.0
 TRACK_JET_DR_CUT = 0.41
@@ -177,7 +177,7 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
 
 
 def dataset_name(index: int, tag: str) -> str:
-    return f"{index:04d}_{tag}"
+    return servicex_name(f"{index:04d}_{tag}")
 
 
 def build_samples(config: FetchConfig) -> list[Sample]:
@@ -236,7 +236,7 @@ def background_preselection_efficiencies(config: FetchConfig, scoring_files: dic
                 .Where(lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV)
                 .Where(lambda j: tdt_jet_passed(trigger, j, jet_container)).Count() > 0,
         })
-        sample = Sample(Name=f"preselection_{index}", Dataset=servicex_dataset(dataset, config), Query=query)
+        sample = Sample(Name=servicex_name(f"preselection_{index}"), Dataset=servicex_dataset(dataset, config), Query=query)
         missing.append((dataset, sample))
 
     if missing:
