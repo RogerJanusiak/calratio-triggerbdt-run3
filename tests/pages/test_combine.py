@@ -103,7 +103,10 @@ def test_study_pages_keep_reports_separate(tmp_path, monkeypatch):
     runner = CliRunner()
     pages = tmp_path / "pages"
     pages.mkdir()
-    aod = pages / "site/index.html"
+    index = pages / "site/index.html"
+    index.parent.mkdir()
+    index.write_text("root redirect")
+    aod = pages / "site/aod.html"
     daod = pages / "site/daod.html"
     for stage in ("fetch", "train", "test"):
         (pages / f"run3_aod_{stage}_report.html").write_text(_FAKE_REPORT.replace("real content", f"aod-{stage}"))
@@ -114,7 +117,7 @@ def test_study_pages_keep_reports_separate(tmp_path, monkeypatch):
     assert "legacy" not in first
     assert runner.invoke(app, ["pages", "--daod"]).exit_code != 0
     pending = daod.read_text()
-    assert "Pending" in pending and 'href="index.html"' in pending
+    assert "Pending" in pending and 'href="aod.html"' in pending
     assert "aod-fetch" not in pending and "legacy" not in pending
     for stage in ("fetch", "train", "test"):
         (pages / f"run3_daod_{stage}_report.html").write_text(_FAKE_REPORT.replace("real content", f"offline-{stage}"))
@@ -127,3 +130,4 @@ def test_study_pages_keep_reports_separate(tmp_path, monkeypatch):
     assert aod.read_text() == first
     assert runner.invoke(app, ["pages"]).exit_code == 0
     assert daod.read_text() == final
+    assert index.read_text() == "root redirect"

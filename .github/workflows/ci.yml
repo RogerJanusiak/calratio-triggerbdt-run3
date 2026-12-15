@@ -37,7 +37,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
-      - run: test -s pages/site/index.html
+      - run: test -s pages/site/index.html && test -s pages/site/aod.html && test -s pages/site/daod.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: pages/site

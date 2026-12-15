@@ -112,14 +112,14 @@ The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `sc
 
 ### AOD and DAOD reports
 
-Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. Until the final DAOD reports are ready, keep the pending DAOD page in place.
+The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. Until the final DAOD reports are ready, keep the pending DAOD page in place.
 
 | Stage | Default AOD file | File with `--daod` |
 | --- | --- | --- |
 | Fetch | `pages/run3_aod_fetch_report.html` | `pages/run3_daod_fetch_report.html` |
 | Training | `pages/run3_aod_train_report.html` | `pages/run3_daod_train_report.html` |
 | Test | `pages/run3_aod_test_report.html` | `pages/run3_daod_test_report.html` |
-| Pages | `pages/site/index.html` | `pages/site/daod.html` |
+| Pages | `pages/site/aod.html` | `pages/site/daod.html` |
 
 Use the same format flag for each stage. Keep training inputs and model paths separate. An explicit `--report-path` overrides the stage filename. For older unprefixed reports, pass the input paths explicitly to `rjbdt pages` to avoid mixing studies.
 

@@ -28,14 +28,14 @@ def pages(
     ),
     output: Optional[Path] = typer.Option(
         None, "--output", "-o",
-        help="Combined HTML under pages/site/ (index.html for AOD, daod.html for DAOD).",
+        help="Combined HTML under pages/site/ (aod.html for AOD, daod.html for DAOD).",
     ),
 ) -> None:
     """Combine the fetch, train and test reports into one HTML file."""
     fetch_report = fetch_report or report_path_for("fetch", daod)
     train_report = train_report or report_path_for("train", daod)
     test_report = test_report or report_path_for("test", daod)
-    output = output or Path("pages/site") / ("daod.html" if daod else "index.html")
+    output = output or Path("pages/site") / ("daod.html" if daod else "aod.html")
     written = combine_reports(fetch_report, train_report, test_report, output, daod=daod)
 
     if not written:

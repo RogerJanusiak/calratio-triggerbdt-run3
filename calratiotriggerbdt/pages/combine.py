@@ -129,7 +129,7 @@ def _combined_html(sections: list[tuple[ReportPage, str]], *, daod: bool = False
     study_links = "".join(
         f'<span aria-current="true">{name}</span>' if name == study else
         f'<a href="{path}" target="_top" data-study-link>{name}</a>'
-        for name, path in (("AOD", "index.html"), ("DAOD", "daod.html"))
+        for name, path in (("AOD", "aod.html"), ("DAOD", "daod.html"))
     )
     nav_links = "".join(
         f'<a href="#{page.key}" data-report-link="{page.key}" aria-controls="{page.key}" aria-label="{html.escape(page.title)}">'
@@ -273,6 +273,6 @@ def combine_reports(
     output_path.write_text(_combined_html(sections, daod=daod), encoding="utf-8")
     # Bootstrap the DAOD destination once. Subsequent AOD builds preserve it.
     pending = output_path.with_name("daod.html")
-    if not daod and output_path == Path("pages/site/index.html") and not pending.exists():
+    if not daod and output_path == Path("pages/site/aod.html") and not pending.exists():
         pending.write_text(_combined_html([], daod=True), encoding="utf-8")
     return [page.key for page, _body in sections]
