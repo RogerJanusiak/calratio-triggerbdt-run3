@@ -47,6 +47,22 @@ def test_queries_build_for_both_formats():
             assert "passedPreselection" in score
 
 
+@pytest.mark.parametrize("is_signal", [True, False])
+def test_daod_scoring_gates_objects_without_dropping_events(is_signal):
+    from calratiotriggerbdt.test.queries import get_full_query
+
+    cfg = FetchConfig(input_format="daod")
+    selection = get_full_query(cfg, is_signal).generate_selection_string()
+    assert "(call Where " not in selection  # no top-level event filter
+    for field, item in (("jets", "j"), ("tracks", "t"), ("truth_jets", "j"), ("llps", "p")):
+        assert (
+            f"(call (attr (attr e '{field}') 'Where') (lambda (list {item}) (attr e 'passed_l1')))"
+            in selection
+        )
+    assert "'passedPreselection'" in selection
+    assert "'mcEventWeight'" in selection
+
+
 def test_missing_width_becomes_nan():
     import awkward as ak
     import numpy as np

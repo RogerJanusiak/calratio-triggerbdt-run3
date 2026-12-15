@@ -86,6 +86,18 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
                 passed_l1=tdt_chain_fired(trigger),
             )
         )
+        # Preserve event counts and weights, but send no objects for failed events.
+        query_preselection = query_preselection.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.event_info,
+                jets=e.jets.Where(lambda j: e.passed_l1),
+                tracks=e.tracks.Where(lambda t: e.passed_l1),
+                primary_vertices=e.primary_vertices,
+                truth_jets=e.truth_jets.Where(lambda j: e.passed_l1),
+                llps=e.llps.Where(lambda p: e.passed_l1),
+                passed_l1=e.passed_l1,
+            )
+        )
     elif trigger:
         jet_c = containers.jets
         query_preselection = query_preselection.Select(
