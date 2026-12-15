@@ -10,9 +10,9 @@ Instead of a hard "is there any non-pileup track within dR" cut, this BDT takes 
 - `training.py` - the actual work:
   - Training hyperparameters (features, label, sample size, train/val split, XGBoost params, eval metric, boosting rounds, early stopping) are fixed as module-level constants.
   - `load_data` - reads every `*.parquet` file in the input directory, optionally applies the `passes_gev`/`passes_calratio` cuts written by `fetch` (kept as columns rather than pre-applied, so they can be turned on/off without re-fetching - both default to off, so training sees every jet unless asked otherwise), builds the fixed-length per-jet features from the jagged `track_pileup_score`/`track_dr` columns, and subsamples.
-  - `train` - randomly splits rows into train/validation (`VAL_FRAC=0.2`), trains an XGBoost booster with early stopping, saves the model, and (by default) writes the training report - see below.
+  - `train` - randomly splits events into train/validation (`VAL_FRAC=0.2`), trains an XGBoost booster with early stopping, saves the model, and (by default) writes the training report - see below.
 - `report.py` - the training report:
-  - Four diagnostic figures: the eval-metric curve (train vs val per boosting round), the model-score distribution split by signal/background and train/val (the overtraining check - a class's train and val histograms visibly diverging means the model memorized training rows), a weighted ROC-style curve (signal efficiency vs background acceptance on the held-out val split, computed by `weighted_roc_curve`), and XGBoost's feature importance.
+  - Four diagnostic figures per model: the eval-metric curve (train vs val per boosting round), the model-score distribution split by signal/background and train/val (the overtraining check - a class's train and val histograms visibly diverging means the model memorized training rows), a weighted ROC-style curve (signal efficiency vs background acceptance on the held-out val split, computed by `weighted_roc_curve`), and XGBoost's feature importance.
   - `render_training_report` - writes a single self-contained HTML file (plots inlined as base64 PNGs, same approach as [`rjbdt fetch`'s fetch report](../../README.md#rjbdt-fetch---pull-training-data-from-servicex)) with a run summary table, the plots, and the full training log.
 
 See the repo-level [README](../../README.md) for install instructions.
@@ -29,14 +29,14 @@ Example:
 rjbdt train -o models/veto_bdt_xgb.json
 ```
 
-Every run writes `pages/run3_aod_train_report.html` (self-contained: run summary, the four diagnostic plots, and the full training log - including XGBoost's `verbose_eval` progress table, which normally only prints to stdout) by default. Pass `--report-path` for a different location, or `--no-report` to skip it entirely:
+The default report is `pages/run3_aod_train_report.html` for AOD and `pages/run3_daod_train_report.html` for DAOD. Each report includes a summary, diagnostic plots for each model and the full training log, including XGBoost’s progress table. Use `--report-path` to choose another file or `--no-report` to skip the report.
 
 ```bash
 rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --report-path reports/run1.html
 rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --no-report
 ```
 
-The same four plots can also be saved as standalone PNGs (independent of the report) via `--plot-dir`:
+Use `--plot-dir` to save four PNGs per model, even when the HTML report is disabled.
 
 ```bash
 rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --plot-dir plots/
@@ -47,17 +47,18 @@ rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --plot-dir plots/
 | Option | Short | Default | Description |
 |---|---|---|---|
 | `INPUT_DIR` (argument) | | fetch default output dir | Directory of `fetch`'s `rjbdt fetch` output - every `*.parquet` file in it is used. |
+| `--daod` | | off | Train two models on one split. Save the model with jet width at `models/veto_bdt_daod.json` by default and insert `_without_width` before the extension for its companion. |
 | `--output` | `-o` | `models/veto_bdt_xgb.json` | Path to save the trained model (XGBoost JSON format). |
 | `--report-path` | `-r` | `pages/run3_aod_train_report.html` | Where to write the training report. |
 | `--report`/`--no-report` | | `--report` (on) | Write the training report. On by default; pass `--no-report` to skip it. |
-| `--plot-dir` | | none | If set, also save the four diagnostic plots here as standalone PNGs. |
+| `--plot-dir` | | none | If set, also save the diagnostic plots for each model here as standalone PNGs. |
 | `--gev-cut` | | off | Restrict training to jets passing the trigger's GEV cut (`passes_gev`). |
 | `--calratio-cut` | | off | Restrict training to jets passing the trigger's CalRatio cut (`passes_calratio`). |
 | `--verbose` | `-v` | warnings only | Increase logging: `-v` for INFO, `-vv` for DEBUG (independent of what the report captures - the report always gets the full INFO-level log regardless of this flag). |
 
 ### Training Parameters
 
-Features - `jet_pt`, `jet_eta`, `jet_timing`, `jet_width` (only with `--daod`), `jet_emf` (jet kinematics + calorimeter shower-shape moments) plus `n_tracks`, `min_track_score`, `max_track_score`, `mean_track_score`, `min_track_dr` (derived from the jagged `track_pileup_score`/`track_dr` columns per jet; a jet with no nearby tracks gets `NaN` for the four score/dr features, which XGBoost handles natively as a missing value rather than a fabricated finite number) - label (`signal`), the random train/val split (`VAL_FRAC=0.2`), sample size (2,000,000, applied to the train split only - see "Train/val split" below), eval metric (`auc`), boosting rounds (500), early stopping (20 rounds), and XGBoost hyperparameters (`learning_rate=0.1`, `max_depth=6`, `subsample=0.8`, `colsample_bytree=0.8`) are fixed as module-level constants at the top of `training.py`. Edit those constants directly to change how training runs.
+Features - `jet_pt`, `jet_eta`, `jet_timing`, `jet_width` (only with `--daod`), `jet_emf` (jet kinematics + calorimeter shower-shape moments) plus `n_tracks`, `min_track_score`, `max_track_score`, `mean_track_score`, `min_track_dr` (derived from the jagged `track_pileup_score`/`track_dr` columns per jet; a jet with no nearby tracks gets `NaN` for the four score/dr features, which XGBoost handles natively as a missing value rather than a fabricated finite number) - label (`signal`), the random train/val split (`VAL_FRAC=0.2`), sample size (2,000,000, applied to the train split only - see "Train/val split" below), eval metric (`auc`), boosting rounds (1000), early stopping (20 rounds), and XGBoost hyperparameters (`learning_rate=0.1`, `max_depth=6`, `subsample=0.8`, `colsample_bytree=0.8`) are fixed as module-level constants at the top of `training.py`. Edit those constants directly to change how training runs.
 
 `fetch` writes every jet regardless of the trigger's GEV/CalRatio cuts, keeping `passes_gev`/`passes_calratio` as columns rather than dropping jets (see `fetch/processing.py`). `load_data` leaves both cuts off by default, so training sees every jet in the parquet; pass `apply_gev_cut`/`apply_calratio_cut` (or the CLI's `--gev-cut`/`--calratio-cut`) to restrict to jets the trigger would actually keep. `jet_emf` as a feature captures residual information (how deep into the passing region a jet sits, or how far outside it), not the pass/fail decision itself - it stays a useful feature either way the cuts are set.
 

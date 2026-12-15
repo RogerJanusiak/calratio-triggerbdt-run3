@@ -71,7 +71,18 @@ Defaults to the fetch default output directory; pass a path to target a differen
 
 ## `rjbdt train` - train the jet-level veto BDT
 
-Use `--daod` consistently for fetch, train and test when using DAOD. AOD training uses nine features including jet timing. DAOD training adds jet width. Keep the two fetch directories and model files separate. Testing follows the feature names and order saved in the model.
+AOD training uses nine features including jet timing. For DAOD, use a separate fetch directory and the same DAOD dataset configuration throughout.
+
+```bash
+rjbdt fetch --daod -c daod.yaml --output-dir training_data/daod
+rjbdt train --daod -c daod.yaml training_data/daod
+rjbdt test --daod -c daod.yaml --training-dir training_data/daod
+rjbdt pages --daod
+```
+
+Replace `daod.yaml` with your DAOD sample config. Fetch once for training. Both fits use the same events, weights and validation split. The training report pairs each diagnostic for the ten-feature model (`models/veto_bdt_daod.json`) and its nine-feature companion (`models/veto_bdt_daod_without_width.json`). If you set `train --output path/model.json`, use `test --model path/model.json`. Both commands derive `path/model_without_width.json` automatically.
+
+Testing requests the scoring files once and scans them twice, with separate checkpoint subdirectories keyed by model name and content hash. Each ROC overlays both models. For each view, the table gives the best scanned signal efficiency at or below the current trigger’s background acceptance. The two cuts can differ, so check the achieved acceptances. The jet width effect is the efficiency with width minus the efficiency without it, in percentage points. This is a descriptive comparison on the scanned sample.
 
 Trains an XGBoost model to replace the fixed-dR track veto with a jet-level BDT, from `rjbdt fetch`'s parquet output. See [calratiotriggerbdt/train/README.md](calratiotriggerbdt/train/README.md) for full details (features, weighting, train/val split).
 
@@ -79,7 +90,7 @@ Trains an XGBoost model to replace the fixed-dR track veto with a jet-level BDT,
 rjbdt train -o models/veto_bdt_xgb.json
 ```
 
-Defaults to the fetch default output directory; pass a path to target a different one. Every run also writes `pages/run3_aod_train_report.html` by default - a self-contained report with the training log and the standard diagnostic plots (eval-metric curve, overtraining check, ROC, feature importance); pass `--no-report` to skip it, or `--report-path` for a different location.
+Defaults to the fetch default output directory; pass a path to target a different one. AOD training also writes `pages/run3_aod_train_report.html` by default - a self-contained report with the training log and the standard diagnostic plots (eval-metric curve, overtraining check, ROC, feature importance); pass `--no-report` to skip it, or `--report-path` for a different location.
 
 ## `rjbdt test` - score the veto BDT on held-out data
 

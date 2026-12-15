@@ -15,6 +15,7 @@ DEFAULT_MODEL_PATH = (
 DEFAULT_OUTPUT_DIR = Path("training_data")
 DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "samples.yaml"
 DEFAULT_VETO_MODEL_PATH = Path("models/veto_bdt_xgb.json")
+DEFAULT_DAOD_MODEL_PATH = Path("models/veto_bdt_daod.json")
 
 TRUTH_JET_CONTAINER = "AntiKt4TruthJets"
 
@@ -275,3 +276,7 @@ def build_fetch_plan(
         )
 
     return plan, n_skip
+
+
+def without_width_path(model: Path) -> Path:
+    return model.with_name(f"{model.stem}_without_width{model.suffix}")

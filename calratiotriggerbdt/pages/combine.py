@@ -260,7 +260,14 @@ def combine_reports(
                 if not end:
                     raise ValueError("Incomplete dataset catalog in fetch report")
                 document = before + after
-        document = _inject_blurb(document, page.description)
+        description = page.description
+        if daod:
+            description = {
+                "fetch": "Both DAOD models share these samples. The jet_width distributions describe the extra input.",
+                "train": "Compare models trained with and without jet width on the same training and validation events.",
+                "results": "Compare both models with the current trigger on the same held-out DAOD events.",
+            }[page.key]
+        document = _inject_blurb(document, description)
         sections.append((page, _extract_section(document)))
 
     if catalog:

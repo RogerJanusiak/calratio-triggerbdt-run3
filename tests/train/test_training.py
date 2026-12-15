@@ -136,3 +136,57 @@ def test_model_features_follow_input_format(monkeypatch, tmp_path, daod):
         df["jet_width"] = float("nan")
         with pytest.raises(ValueError, match="finite jet_width"):
             training.train(tmp_path, tmp_path / "bad.json", background_xsec=BACKGROUND_XSEC, daod=True)
+
+
+def test_daod_pair_shares_training_split_and_scoring_delivery(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from typer.testing import CliRunner
+    import xgboost as xgb
+
+    from calratiotriggerbdt.cli import app
+    from calratiotriggerbdt.core.processing import FEATURES
+    from calratiotriggerbdt.test import queries, report, scan, veto_emulation
+    from calratiotriggerbdt.train import training
+
+    df = pd.DataFrame({name: range(200) for name in FEATURES})
+    df["dsid"] = df["runNumber"] = df["mcEventWeight"] = 1
+    df["eventNumber"] = range(200)
+    df[LABEL] = df["is_signal"] = df["jet_pt"] = df.index % 2
+    load = Mock(return_value=df)
+    fit = Mock(wraps=training._fit_model)
+    monkeypatch.setattr(training, "load_data", load)
+    monkeypatch.setattr(training, "_fit_model", fit)
+    monkeypatch.setattr(training, "NUM_BOOST_ROUND", 2)
+    primary = tmp_path / "custom.json"
+    companion = tmp_path / "custom_without_width.json"
+    report_path = tmp_path / "train.html"
+    training.train(tmp_path, primary, report_path=report_path, background_xsec=BACKGROUND_XSEC, daod=True)
+    load.assert_called_once()
+    first, second = fit.call_args_list
+    assert first.args[0] is second.args[0] and first.args[1] is second.args[1]
+    model = xgb.Booster()
+    model.load_model(str(companion))
+    assert model.feature_names == [name for name in FEATURES if name != "jet_width"]
+    document = report_path.read_text()
+    for label in ("With jet width", "Without jet width"):
+        assert f"{label} — feature importance" in document
+        assert f"{label} — Val ROC AUC" in document
+
+    deliver = Mock(return_value={})
+    monkeypatch.setattr(queries, "build_samples", lambda config: [])
+    monkeypatch.setattr(queries, "deliver_all", deliver)
+    monkeypatch.setattr(veto_emulation, "track_model_path", primary)
+    monkeypatch.setattr(veto_emulation, "veto_model_path", primary)
+    monkeypatch.setattr(veto_emulation, "_veto_bdt", None)
+    scans = Mock(side_effect=lambda *args, **kwargs: veto_emulation.veto_model_path)
+    monkeypatch.setattr(scan, "run_scan", scans)
+    render = Mock()
+    monkeypatch.setattr(report, "render_report", render)
+    output = tmp_path / "test.html"
+    result = CliRunner().invoke(app, ["test", "--daod", "--model", str(primary), "-r", str(output)])
+    assert result.exit_code == 0, result.exception
+    deliver.assert_called_once()
+    first, second = scans.call_args_list
+    assert first.args[2] is second.args[2] is deliver.return_value
+    assert first.kwargs["checkpoint_dir"] != second.kwargs["checkpoint_dir"]
+    render.assert_called_once_with(primary, output, without_width=companion)

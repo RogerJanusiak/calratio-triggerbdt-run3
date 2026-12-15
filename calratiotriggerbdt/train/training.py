@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
+from calratiotriggerbdt.core.config import without_width_path
 from calratiotriggerbdt.core.processing import FEATURES, LABEL, track_features
 from calratiotriggerbdt.core.weighting import cross_section_weight, sum_of_weights_from_fetch_output, with_sum_of_weights
 
@@ -104,7 +105,7 @@ def train(
 
     try:
         with contextlib.redirect_stdout(_Tee(sys.stdout, log_buffer)):
-            model, report_context = _run_training(
+            runs = _run_training(
                 input_dir, output_model, apply_gev_cut, apply_calratio_cut,
                 background_xsec or {}, luminosity_fb, weight_background, daod=daod,
             )
@@ -121,19 +122,40 @@ def train(
             weighted_roc_curve,
         )
 
-        background_acceptance, signal_efficiency, auc = weighted_roc_curve(
-            report_context["y_val"], report_context["val_scores"], report_context["w_val"]
-        )
-        figures = {
-            f"{METRIC} curve": build_auc_curve_figure(report_context["evals_result"], METRIC),
-            "score distribution (overtraining check)": build_score_distribution_figure(
-                report_context["y_train"], report_context["train_scores"],
-                report_context["y_val"], report_context["val_scores"],
-            ),
-            "ROC (val split)": build_roc_figure(background_acceptance, signal_efficiency, auc),
-            "feature importance": build_feature_importance_figure(model),
-        }
+        plots_by_metric = {}
+        rows_by_metric = {}
+        for label, (model, report_context, output_model) in runs.items():
+            prefix = f"{label} — " if label else ""
+            background_acceptance, signal_efficiency, auc = weighted_roc_curve(
+                report_context["y_val"], report_context["val_scores"], report_context["w_val"]
+            )
+            diagnostics = {
+                f"{METRIC} curve": build_auc_curve_figure(report_context["evals_result"], METRIC),
+                "score distribution (overtraining check)": build_score_distribution_figure(
+                    report_context["y_train"], report_context["train_scores"],
+                    report_context["y_val"], report_context["val_scores"],
+                ),
+                "ROC (val split)": build_roc_figure(background_acceptance, signal_efficiency, auc),
+                "feature importance": build_feature_importance_figure(model),
+            }
 
+            for name, fig in diagnostics.items():
+                plots_by_metric.setdefault(name, {})[prefix + name] = fig
+            rows = [
+                ("Train rows", f"{report_context['n_train']:,}"),
+                ("Val rows", f"{report_context['n_val']:,}"),
+                ("Background weighted for training", str(weight_background)),
+                ("scale_pos_weight", f"{report_context['scale_pos_weight']:.6g}"),
+                ("Best iteration", str(model.best_iteration)),
+                (f"Best val {METRIC}", f"{model.best_score:.6g}"),
+                ("Val ROC AUC (background acceptance vs signal efficiency)", f"{auc:.6g}"),
+                ("Model output", str(output_model)),
+            ]
+            for name, value in rows:
+                rows_by_metric.setdefault(name, []).append((prefix + name, value))
+
+        figures = {key: fig for group in plots_by_metric.values() for key, fig in group.items()}
+        summary_rows = [row for group in rows_by_metric.values() for row in group]
         if plot_dir is not None:
             plot_dir.mkdir(parents=True, exist_ok=True)
             for name, fig in figures.items():
@@ -144,16 +166,6 @@ def train(
         if report_path is not None:
             from .report import render_training_report
 
-            summary_rows = [
-                ("Train rows", f"{report_context['n_train']:,}"),
-                ("Val rows", f"{report_context['n_val']:,}"),
-                ("Background weighted for training", str(weight_background)),
-                ("scale_pos_weight", f"{report_context['scale_pos_weight']:.6g}"),
-                ("Best iteration", str(model.best_iteration)),
-                (f"Best val {METRIC}", f"{model.best_score:.6g}"),
-                ("Val ROC AUC (background acceptance vs signal efficiency)", f"{auc:.6g}"),
-                ("Model output", str(output_model)),
-            ]
             render_training_report(log_buffer.getvalue(), summary_rows, figures, report_path)
             logger.info("Training report written to %s", report_path)
         elif plot_dir is not None:
@@ -162,7 +174,7 @@ def train(
             for fig in figures.values():
                 plt.close(fig)
 
-    return model
+    return runs["With jet width" if daod else ""][0]
 
 
 def compute_training_weights(
@@ -194,7 +206,7 @@ def _run_training(
     luminosity_fb: float = 1.0,
     weight_background: bool = False,
     daod: bool = False,
-) -> tuple[xgb.Booster, dict]:
+) -> dict[str, tuple[xgb.Booster, dict, Path]]:
     df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut)
     background_xsec = with_sum_of_weights(background_xsec, sum_of_weights_from_fetch_output(input_dir))
 
@@ -229,9 +241,28 @@ def _run_training(
         len(train_df), len(val_df), weight_background,
     )
 
-    features = FEATURES if daod else [name for name in FEATURES if name != "jet_width"]
     if daod and not np.isfinite(train_df["jet_width"]).any():
         raise ValueError("DAOD training requires finite jet_width values. Check the fetch directory and --daod.")
+    reduced = [name for name in FEATURES if name != "jet_width"]
+    variants = {"": (output_model, reduced)}
+    if daod:
+        variants = {
+            "With jet width": (output_model, FEATURES),
+            "Without jet width": (without_width_path(output_model), reduced),
+        }
+    runs = {}
+    for label, (path, features) in variants.items():
+        logger.info("Training %s", path)
+        model, context = _fit_model(train_df, val_df, features)
+        runs[label] = (model, context, path)
+    for model, _, path in runs.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        model.save_model(str(path))
+        logger.info("Model saved to %s", path)
+    return runs
+
+
+def _fit_model(train_df, val_df, features):
     logger.info("Training features: %s", ", ".join(features))
     X_train, y_train, w_train = train_df[features], train_df[LABEL], train_df["weight"]
     X_val, y_val, w_val = val_df[features], val_df[LABEL], val_df["eval_weight"]
@@ -267,10 +298,6 @@ def _run_training(
             )
         ],
     )
-
-    output_model.parent.mkdir(parents=True, exist_ok=True)
-    model.save_model(str(output_model))
-    logger.info("Model saved to %s", output_model)
 
     report_context = {
         "evals_result": evals_result,

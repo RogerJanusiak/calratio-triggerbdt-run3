@@ -144,3 +144,57 @@ def test_coverage_escapes_dataset_and_skip_reason():
     assert '&lt;reason&gt;' in section
     assert '<dataset>' not in section
     assert '<reason>' not in section
+
+
+def test_width_comparison_uses_trigger_limit_and_reports_signed_gain(monkeypatch, tmp_path):
+    from copy import deepcopy
+
+    scan, _, _, _ = _run_with_delivery(monkeypatch)
+    companion = deepcopy(scan)
+    for result, efficiency in [(scan, 0.47), (companion, 0.42)]:
+        for view in (result, result["full_trigger"]):
+            view["veto_signal"].fired_weight[:] = efficiency * view["veto_signal"].total_weight
+    path = tmp_path / "paired.html"
+    render_report(scan, path, without_width=companion)
+    document = path.read_text()
+    for stage in ("Full trigger", "After preselection"):
+        assert f"{stage} · Jet width effect +5.0000 percentage points" in document
+    assert "Without jet width" in document
+    assert "+17.0000 pp" in document
+    assert "Incomplete dataset coverage" in document
+    companion["heldout_digest"] = "different"
+    with pytest.raises(ValueError, match="identical held-out"):
+        render_report(scan, path, without_width=companion)
+
+
+def test_width_comparison_selects_cuts_independently():
+    def counter(values):
+        result = WeightedCounter(len(values))
+        result.total_weight = 100
+        result.fired_weight[:] = values
+        return result
+
+    primary = (counter([90, 60, 45]), counter([20, 10, 5]), counter([50]), counter([10]))
+    companion = (counter([95, 70, 55]), counter([30, 11, 8]))
+    table = report._width_comparison("Full trigger", [.1, .2, .3], primary, companion)
+    assert "+5.0000 percentage points" in table
+    assert "With jet width</td><td>0.2" in table
+    assert "Without jet width</td><td>0.3" in table
+
+
+def test_width_roc_draws_both_models_and_current_trigger():
+    import matplotlib.pyplot as plt
+
+    current = WeightedCounter()
+    current.add(np.ones(2), [np.array([True, False])])
+    other = WeightedCounter()
+    other.add(np.ones(2), [np.array([True, True])])
+    fig = report.build_roc_figure(current, current, current, current, True, without_width=(other, current))
+    try:
+        axes = fig.axes[0]
+        labels = axes.get_legend_handles_labels()[1]
+        assert labels[:2] == ["With jet width", "Without jet width"]
+        assert labels[2].startswith("Current trigger")
+        assert axes.containers[1].lines[0].get_ydata()[0] == 1.0
+    finally:
+        plt.close(fig)
