@@ -116,7 +116,7 @@ The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `sc
 
 ### AOD and DAOD reports
 
-The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. Until the final DAOD reports are ready, keep the pending DAOD page in place.
+The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The published 1.2.0 evaluation covers all 4,129 files across 16 datasets. The expected counts came from the UChicago ServiceX results. Four signal files were recovered separately and scored with the same selection. The public page omits raw debug logs because they can contain signed URLs and local paths.
 
 | Stage | Default AOD file | File with `--daod` |
 | --- | --- | --- |
