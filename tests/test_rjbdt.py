@@ -59,3 +59,18 @@ def test_pages_accepts_test_report_option_and_legacy_alias(tmp_path, option):
 
     assert result.exit_code == 0, result.output
     assert combine.call_args.args[2] == report
+
+
+@pytest.mark.parametrize("stage", ["fetch", "train", "test"])
+@pytest.mark.parametrize("study", ["aod", "daod"])
+def test_report_filename_by_stage_and_format(stage, study, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.chdir(tmp_path)
+    args = [stage, "--daod"] if study == "daod" else [stage]
+    if stage == "train":
+        args.append(str(tmp_path))
+    # Stop at the log context before any data access or model training.
+    with patch("calratiotriggerbdt.core.debug_logs.record_report_debug_logs", side_effect=RuntimeError) as logs:
+        runner.invoke(app, args)
+    logs.assert_called_once_with(Path(f"pages/run3_{study}_{stage}_report.html"))

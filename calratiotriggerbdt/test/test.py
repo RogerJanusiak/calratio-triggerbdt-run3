@@ -6,6 +6,7 @@ import typer
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, TimeElapsedColumn
 
 from calratiotriggerbdt.core.config import DEFAULT_CONFIG_FILE, DEFAULT_VETO_MODEL_PATH, select_input_format, set_logging
+from calratiotriggerbdt.core.report_paths import report_path_for
 
 app = typer.Typer()
 
@@ -39,8 +40,8 @@ def test(
         True, "--all-events/--limited-events",
         help="Score all held-out events (default), or up to 10,000 per dataset with --limited-events.",
     ),
-    report_path: Path = typer.Option(
-        Path("pages/test_report.html"), "--report-path", "-r",
+    report_path: Optional[Path] = typer.Option(
+        None, "--report-path", "-r",
         help="Where to write the results report (self-contained HTML)",
     ),
     fetch_only: bool = typer.Option(
@@ -67,6 +68,7 @@ def test(
 ):
     """Score the veto BDT and the current trigger emulation on held-out data, and write a report."""
     set_logging(verbosity)
+    report_path = report_path or report_path_for("test", daod)
 
     from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
     from calratiotriggerbdt.core.versioning import using_run_version

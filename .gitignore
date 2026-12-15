@@ -26,3 +26,5 @@ calratiobdt.egg-info
 test_report*
 test_checkpoints_inclusive_all/
 test_checkpoints_inclusive_limited/
+/pages/run3_aod_*_report.html
+/pages/run3_daod_*_report.html

@@ -5,6 +5,7 @@ import typer
 from rich.progress import track
 
 from calratiotriggerbdt.core.config import DEFAULT_CONFIG_FILE, select_input_format, set_logging
+from calratiotriggerbdt.core.report_paths import report_path_for
 
 from .clear import clear
 
@@ -62,8 +63,8 @@ def fetch(
         "--only",
         help="Only fetch datasets whose DID contains this substring (e.g. 'JZ4')",
     ),
-    report_path: Path = typer.Option(
-        Path("pages/fetch_report.html"),
+    report_path: Optional[Path] = typer.Option(
+        None,
         "--report-path",
         "-r",
         help="Where to write the fetch report (self-contained HTML)",
@@ -84,6 +85,7 @@ def fetch(
     if ctx.invoked_subcommand:
         return
     set_logging(verbosity)
+    report_path = report_path or report_path_for("fetch", daod)
 
     from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
     from calratiotriggerbdt.core.versioning import using_run_version
