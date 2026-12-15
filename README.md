@@ -51,7 +51,7 @@ For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:
 
 With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. All offline jets remain eligible without HLT matching. Set `trigger: null` to disable the requirement. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
 
-Fetch, train and test use `core/samples.yaml` for AOD and `core/samples_daod.yaml` for DAOD (45 signal samples and JZ2–JZ3). Pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.
+Fetch, train and test use `core/samples.yaml` for AOD and `core/samples_daod.yaml` for DAOD. Both lists cover the same 14 signal points and JZ2–JZ3 in the same order. DAOD uses one mc23a (`s4159`) dataset per point. Pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.
 
 By default, fetch reads up to 20,000 events per dataset before the training/validation split. This counts events after the ServiceX trigger selection. The configured files can yield fewer events. Use `--max-events N` for a smaller sample. Fetch skips existing datasets, so use a fresh `--output-dir` when rebuilding an older sample.
 

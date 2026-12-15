@@ -88,6 +88,18 @@ def test_daod_selects_offline_samples_without_aod_file_lists():
     assert load_study_config(None, False).file_lists
 
 
+def test_daod_matches_aod_signal_points_and_background_slices():
+    from calratiotriggerbdt.core.config import load_study_config, parse_dataset
+
+    aod = load_study_config(None, False)
+    daod = load_study_config(None, True)
+    assert all("_s4159_" in did for did in daod.signal)
+    assert len({parse_dataset(did, True).tag for did in daod.signal}) == 14
+    assert [(parse_dataset(did, sig).tag, sig) for did, sig in daod.datasets()] == [
+        (parse_dataset(did, sig).tag, sig) for did, sig in aod.datasets()
+    ]
+
+
 def test_daod_rejects_explicit_aod_sample_list():
     import typer
     from calratiotriggerbdt.core.config import DEFAULT_CONFIG_FILE, load_study_config
