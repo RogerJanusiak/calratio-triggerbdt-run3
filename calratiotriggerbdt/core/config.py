@@ -15,7 +15,7 @@ DEFAULT_MODEL_PATH = (
 DEFAULT_OUTPUT_DIR = Path("training_data")
 DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "samples.yaml"
 DEFAULT_DAOD_CONFIG_FILE = DEFAULT_CONFIG_FILE.with_name("samples_daod.yaml")
-DEFAULT_VETO_MODEL_PATH = Path("models/veto_bdt_xgb.json")
+DEFAULT_VETO_MODEL_PATH = Path("models/veto_bdt_aod.json")
 DEFAULT_DAOD_MODEL_PATH = Path("models/veto_bdt_daod.json")
 
 TRUTH_JET_CONTAINER = "AntiKt4TruthJets"
@@ -129,7 +129,11 @@ class FetchConfig:
 
 def set_logging(verbosity: int) -> None:
     levels = (logging.WARNING, logging.INFO, logging.DEBUG)
-    logging.basicConfig(level=levels[min(verbosity, 2)], format="%(message)s", force=True)
+    level = levels[min(verbosity, 2)]
+    console = logging.StreamHandler()
+    # Propagated records bypass the root logger's level.
+    console.setLevel(level)
+    logging.basicConfig(level=level, handlers=[console], format="%(message)s", force=True)
 
 
 def load_study_config(path: Optional[Path], daod: bool) -> FetchConfig:

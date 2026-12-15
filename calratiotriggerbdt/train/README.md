@@ -26,20 +26,20 @@ rjbdt train <INPUT_DIR> [OPTIONS]
 Example:
 
 ```bash
-rjbdt train -o models/veto_bdt_xgb.json
+rjbdt train -o models/veto_bdt_aod.json
 ```
 
 The default report is `pages/run3_aod_train_report.html` for AOD and `pages/run3_daod_train_report.html` for DAOD. Each report includes a summary, diagnostic plots for each model and the full training log, including XGBoost’s progress table. Use `--report-path` to choose another file or `--no-report` to skip the report.
 
 ```bash
-rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --report-path reports/run1.html
-rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --no-report
+rjbdt train /path/to/fetch/output -o models/veto_bdt_aod.json --report-path reports/run1.html
+rjbdt train /path/to/fetch/output -o models/veto_bdt_aod.json --no-report
 ```
 
 Use `--plot-dir` to save four PNGs per model, even when the HTML report is disabled.
 
 ```bash
-rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --plot-dir plots/
+rjbdt train /path/to/fetch/output -o models/veto_bdt_aod.json --plot-dir plots/
 ```
 
 ### Arguments and Options
@@ -48,7 +48,7 @@ rjbdt train /path/to/fetch/output -o models/veto_bdt_xgb.json --plot-dir plots/
 |---|---|---|---|
 | `INPUT_DIR` (argument) | | fetch default output dir | Directory of `fetch`'s `rjbdt fetch` output - every `*.parquet` file in it is used. |
 | `--daod` | | off | Train two models on one split. Save the model with jet width at `models/veto_bdt_daod.json` by default and insert `_without_width` before the extension for its companion. |
-| `--output` | `-o` | `models/veto_bdt_xgb.json` | Path to save the trained model (XGBoost JSON format). |
+| `--output` | `-o` | `models/veto_bdt_aod.json` | Path to save the trained model (XGBoost JSON format). |
 | `--report-path` | `-r` | `pages/run3_aod_train_report.html` | Where to write the training report. |
 | `--report`/`--no-report` | | `--report` (on) | Write the training report. On by default; pass `--no-report` to skip it. |
 | `--plot-dir` | | none | If set, also save the diagnostic plots for each model here as standalone PNGs. |
