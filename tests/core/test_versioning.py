@@ -12,17 +12,18 @@ from calratiotriggerbdt.test.queries import build_samples, dataset_name
 
 def test_run_version_defaults_to_package_version():
     assert get_run_version() == __version__
-    assert servicex_name('0001_JZ2') == f'run3_triggerbdt_{__version__}_0001_JZ2'
+    assert servicex_name('0001_JZ2', 'aod') == f'run3_triggerbdt_AOD_{__version__}_0001_JZ2'
 
 
-def test_override_versions_both_query_paths_and_result_lookup_names():
-    config = FetchConfig(background=['mc:mc.801167.JZ2'])
+@pytest.mark.parametrize('input_format', ['aod', 'daod'])
+def test_override_versions_both_query_paths_and_result_lookup_names(input_format):
+    config = FetchConfig(input_format=input_format, background=['mc:mc.801167.JZ2'])
     with using_run_version('2.3.4-study'):
-        expected = 'run3_triggerbdt_2.3.4-study_0001_JZ2'
+        expected = f'run3_triggerbdt_{input_format.upper()}_2.3.4-study_0001_JZ2'
         assert build_sample('0001_JZ2', config.background[0], False, config).Name == expected
         assert build_samples(config)[0].Name == expected
-        assert dataset_name(1, 'JZ2') == expected
-        assert servicex_name('preselection_0') == 'run3_triggerbdt_2.3.4-study_preselection_0'
+        assert dataset_name(1, 'JZ2', input_format) == expected
+        assert servicex_name('preselection_0', input_format) == f'run3_triggerbdt_{input_format.upper()}_2.3.4-study_preselection_0'
     assert get_run_version() == __version__
 
 

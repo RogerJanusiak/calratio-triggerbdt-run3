@@ -4,7 +4,7 @@ from typing import Optional
 import typer
 from rich.progress import track
 
-from calratiotriggerbdt.core.config import DEFAULT_CONFIG_FILE, select_input_format, set_logging
+from calratiotriggerbdt.core.config import set_logging
 from calratiotriggerbdt.core.report_paths import report_path_for
 
 from .clear import clear
@@ -27,7 +27,7 @@ def run_plan(plan, n_total: int, config, model) -> tuple[int, int, int]:
     results = deliver_all(samples, config)
     for item in track(plan, description="Processing datasets"):
         try:
-            count = run_fetch(item.dataset, results[servicex_name(item.name)], item.info, config, str(item.output), model=model)
+            count = run_fetch(item.dataset, results[servicex_name(item.name, config.input_format)], item.info, config, str(item.output), model=model)
             total_jets += count
             n_ok += 1
             print(f"{item.info.tag}: {count:,} jets")
@@ -40,13 +40,13 @@ def run_plan(plan, n_total: int, config, model) -> tuple[int, int, int]:
 @app.callback(invoke_without_command=True)
 def fetch(
     ctx: typer.Context,
-    config_file: Path = typer.Option(
-        DEFAULT_CONFIG_FILE,
+    config_file: Optional[Path] = typer.Option(
+        None,
         "--config",
         "-c",
         exists=True,
         help="YAML config listing the signal/background datasets "
-        "(defaults to calratiotriggerbdt/core/samples.yaml)",
+        "(defaults to samples_daod.yaml with --daod, samples.yaml otherwise)",
     ),
     output_dir: Optional[Path] = typer.Option(
         None, "--output-dir", "-d", help="Override output_dir from the config"
@@ -93,16 +93,15 @@ def fetch(
     with using_run_version(version), record_report_debug_logs(report_path if report else None):
         from calratiotriggerbdt.core.config import (
             build_fetch_plan,
-            load_config,
+            load_study_config,
             validate_output_dir,
         )
         from .query import load_track_model
 
-        config = load_config(config_file)
+        config = load_study_config(config_file, daod)
 
         if output_dir is not None:
             config.output_dir = output_dir
-        select_input_format(config, daod)
         if max_events is not None:
             config.max_events = max_events
         if num_files is not None:

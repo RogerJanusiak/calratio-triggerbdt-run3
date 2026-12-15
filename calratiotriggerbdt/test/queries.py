@@ -196,8 +196,8 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
     )
 
 
-def dataset_name(index: int, tag: str) -> str:
-    return servicex_name(f"{index:04d}_{tag}")
+def dataset_name(index: int, tag: str, input_format: str) -> str:
+    return servicex_name(f"{index:04d}_{tag}", input_format)
 
 
 def build_samples(config: FetchConfig) -> list[Sample]:
@@ -206,7 +206,7 @@ def build_samples(config: FetchConfig) -> list[Sample]:
         info = parse_dataset(dataset, is_signal)
         samples.append(
             Sample(
-                Name=dataset_name(i, info.tag),
+                Name=dataset_name(i, info.tag, config.input_format),
                 Dataset=servicex_dataset(dataset, config),
                 Query=get_full_query(config, info.is_signal),
             )
@@ -262,7 +262,7 @@ def background_preselection_efficiencies(config: FetchConfig, scoring_files: dic
                     .Where(lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV)
                     .Where(lambda j: tdt_jet_passed(trigger, j, jet_container)).Count() > 0,
             })
-        sample = Sample(Name=servicex_name(f"preselection_{index}"), Dataset=servicex_dataset(dataset, config), Query=query)
+        sample = Sample(Name=servicex_name(f"preselection_{index}", config.input_format), Dataset=servicex_dataset(dataset, config), Query=query)
         missing.append((dataset, sample))
 
     if missing:
@@ -283,7 +283,7 @@ def iter_data(config: FetchConfig, all_events: bool = True, on_dataset=None):
 
     for i, (dataset, is_signal) in enumerate(config.datasets(), 1):
         info = parse_dataset(dataset, is_signal)
-        name = dataset_name(i, info.tag)
+        name = dataset_name(i, info.tag, config.input_format)
         if on_dataset is not None:
             on_dataset(name)
         batches = [rows for file, entries in heldout_files(results[name], config.output_dir, dataset, all_events)

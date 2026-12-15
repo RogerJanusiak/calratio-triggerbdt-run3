@@ -33,7 +33,7 @@ rjbdt train --version 1.2.0-study1
 rjbdt test --version 1.2.0-study1
 ```
 
-ServiceX sample names include that run version, for example `run3_triggerbdt_1.2.0-study1_0001_JZ2`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
+ServiceX sample names include the input format and run version, for example `run3_triggerbdt_AOD_1.2.0-study1_0001_JZ2` or `run3_triggerbdt_DAOD_1.2.0-study1_0001_JZ2`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
 
 Release tags must exactly match the package version, for example `1.2.0` (without a `v` prefix). The release workflow checks this match and creates a GitHub release when a matching numeric version tag is pushed. A command's `--version` label does not change the package or release version.
 
@@ -51,7 +51,7 @@ For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:
 
 With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. All offline jets remain eligible without HLT matching. Set `trigger: null` to disable the requirement. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
 
-(Uses `calratiotriggerbdt/core/samples.yaml` by default; pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.)
+Fetch, train and test use `core/samples.yaml` for AOD and `core/samples_daod.yaml` for DAOD (45 signal samples and JZ1–JZ8). Pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.
 
 By default, fetch reads up to 20,000 events per dataset before the training/validation split. This counts events after the ServiceX trigger selection. The configured files can yield fewer events. Use `--max-events N` for a smaller sample. Fetch skips existing datasets, so use a fresh `--output-dir` when rebuilding an older sample.
 

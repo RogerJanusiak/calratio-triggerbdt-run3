@@ -14,8 +14,8 @@ from calratiotriggerbdt.core.config import FetchConfig
 from calratiotriggerbdt.core.versioning import get_run_version
 
 
-def servicex_name(name: str) -> str:
-    return f"run3_triggerbdt_{get_run_version()}_{name}"
+def servicex_name(name: str, input_format: str) -> str:
+    return f"run3_triggerbdt_{input_format.upper()}_{get_run_version()}_{name}"
 
 
 def servicex_dataset(dataset: str, config: FetchConfig):
