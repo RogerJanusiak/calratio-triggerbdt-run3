@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CalRatio BDT · Run 3 · DAOD</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --brand: #2468ae;
+    --bg: #212529;
+    --surface: #26292d;
+    --surface-alt: #1b1e21;
+    --raised: #292d32;
+    --text: #edeff1;
+    --muted: #c6ced6;
+    --line: rgba(255, 255, 255, 0.09);
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, Helvetica, Arial,
+                 sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .navbar {
+    background: var(--brand);
+    color: #fff;
+    padding: 0.85rem 1.5rem;
+    font-weight: 600;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+  }
+  .navbar .sub { font-weight: 400; font-size: 0.85rem; opacity: 0.85; }
+  .hero {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 2rem 1.5rem;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 1.9rem; font-weight: 600; margin: 0 0 0.4rem; }
+  h2 { font-size: 1.2rem; font-weight: 600; margin: 0 0 1rem; }
+  .meta {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+                 "Liberation Mono", monospace;
+    word-break: break-all;
+  }
+  .picker { padding: 1.5rem 1.5rem 0; }
+  .picker label { color: var(--muted); font-size: 0.9rem; margin-right: 0.5rem; }
+  select {
+    background: var(--surface-alt);
+    color: var(--text);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.7rem;
+    font-size: 0.95rem;
+    max-width: 100%;
+    min-width: 22rem;
+  }
+  select:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+  main { padding: 1.5rem; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    margin-left: 0.6rem;
+    vertical-align: middle;
+  }
+  .badge--signal { background: rgba(221, 132, 82, 0.18); color: #dd8452; }
+  .badge--background { background: rgba(76, 114, 176, 0.22); color: #7ea6dd; }
+  table { border-collapse: collapse; width: 100%; max-width: 30rem; }
+  td { padding: 0.4rem 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+  td:first-child { color: var(--muted); }
+  td:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+                 "Liberation Mono", monospace;
+  }
+  .warnings {
+    margin-top: 1rem;
+    padding: 0.75rem 1rem;
+    background: rgba(240, 173, 78, 0.1);
+    border-left: 3px solid #f0ad4e;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: #f0ad4e;
+    font-size: 0.88rem;
+  }
+  .empty { color: var(--muted); font-style: italic; }
+  .plots { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+           gap: 1rem; }
+  figure {
+    margin: 0;
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  figure img { display: block; width: 100%; }
+  .plot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+  .plot-actions button, .plot-actions a {
+    background: var(--raised);
+    color: var(--text);
+    border: 1px solid var(--muted);
+    border-radius: var(--radius);
+    padding: 0.3rem 0.65rem;
+    font: inherit;
+    font-size: 0.85rem;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .plot-actions button:focus-visible, .plot-actions a:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+  .plot-actions button:disabled { opacity: 0.6; cursor: wait; }
+  .plot-status { color: var(--muted); font-size: 0.8rem; }
+  figcaption {
+    font-size: 0.78rem;
+    color: var(--muted);
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--line);
+    background: var(--raised);
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+                 "Liberation Mono", monospace;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  :root { --brand: #22629d; --bg: #141a21; --surface: #202832; --surface-alt: #18202a;
+          --muted: #b9c9d9; --line: #364455; --radius: 10px; }
+  .hero { padding: 1.25rem 1.5rem; }
+  .hero h1, main h1 { font-size: clamp(1.35rem, 3vw, 1.8rem); letter-spacing: -.02em; }
+  .meta, code, td, p { overflow-wrap: anywhere; word-break: normal; }
+  code { color: #a9d9ff; user-select: all; }
+  .card p { margin: .5rem 0; }
+  .card h2 { font-size: 1.1rem; }
+  .card summary { cursor: pointer; color: #a9d9ff; padding: .5rem 0; }
+  .card summary:hover { text-decoration: underline; }
+  .plots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  figure { min-width: 0; }
+  figcaption { font-size: .9rem; overflow-wrap: anywhere; }
+  table { max-width: 48rem; }
+  td { padding: .5rem .25rem; }
+  .report-tools {
+    position: sticky; top: var(--nav-height, 0px); z-index: 90;
+    background: var(--surface-alt); padding: .65rem 1.5rem;
+    border-bottom: 1px solid var(--line); box-shadow: 0 5px 12px #0002;
+  }
+  .report-tools .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .report-tools label { font-weight: 600; font-size: .9rem; }
+  .report-tools select { min-width: 0; flex: 1 1 12rem; background: var(--surface); }
+  .report-tools button, .run-switch {
+    font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer;
+    color: #c4e5ff; background: #193854; border: 1px solid #467399;
+    padding: .48rem .75rem; border-radius: 7px;
+  }
+  .report-tools button:hover, .run-switch:hover { background: #25567f; }
+  @media (max-width: 640px) {
+    main, .hero, .card { padding: .85rem; }
+    .report-tools { padding: .45rem .75rem; }
+    .report-tools .wrap { gap: .35rem; }
+    .report-tools button { font-size: .8rem; padding: .38rem .5rem; }
+    .badge { margin-left: .25rem; }
+  }
+
+  pre.log {
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    max-height: 32rem;
+    overflow: auto;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+                 "Liberation Mono", monospace;
+  }
+
+  [hidden] { display: none !important; }
+  #alternate-report { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  .report-navigation strong { margin-right: auto; white-space: nowrap; }
+  .report-navigation {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--surface-alt); border-bottom: 1px solid var(--line);
+    padding: 0.65rem 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  }
+  .report-navigation a {
+    color: var(--text); text-decoration: none; padding: 0.4rem 0.75rem;
+    border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .report-navigation a[aria-current="page"] { background: var(--brand); }
+  .report-navigation a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .stage-links { display: flex; gap: .5rem; }
+  .stage-links:empty { display: none; }
+  [data-report-page] { scroll-margin-top: var(--nav-height, 4rem); }
+  .study-switch { display: flex; background: var(--bg); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 3px; font-size: .86rem; font-weight: 650; }
+  .study-switch :is(a, span) { padding: .3rem .7rem; border: 0; border-radius: 6px; }
+  .study-switch span { background: #b8ddff; color: #10273d; }
+  .study-switch a:hover { background: var(--line); }
+  .pending { max-width: 38rem; margin: 8vh auto; }
+  .pending .card { padding: clamp(1.25rem, 4vw, 2.25rem); }
+  .pending-label { color: #ffda92; font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .pending p { color: var(--muted); }
+  @media (max-width: 980px) {
+    .report-navigation { padding: .45rem .6rem; gap: .3rem; }
+    .report-navigation a { flex: 1; font-size: .8rem; padding: .25rem; text-align: center; }
+    .report-navigation strong { flex: 1 0 auto; }
+    .stage-links { flex: 1 0 100%; gap: .3rem; }
+    .run-switch { font-size: .8rem; padding: .4rem; }
+    .study-switch :is(a, span) { font-size: .8rem; padding: .25rem .45rem; }
+  }
+</style>
+</head>
+<body data-run="run3" data-study="daod">
+<div id="local-report">
+<nav class="report-navigation" aria-label="Reports">
+  <strong>CalRatio BDT · Run 3</strong>
+  <div class="study-switch" role="group" aria-label="Study format"><a href="index.html" target="_top" data-study-link>AOD</a><span aria-current="true">DAOD</span></div>
+  <button class="run-switch" data-other="run4" hidden>Switch to Run 4</button>
+  <span id="run-status" role="status" hidden>Loading Run 4…</span>
+  <div class="stage-links"></div>
+</nav>
+
+<main class="pending">
+  <div class="card">
+    <span class="pending-label">Pending</span>
+    <h1>Run 3 · DAOD study</h1>
+    <p>The final DAOD report hasn’t been published yet.</p>
+    <p>Select AOD above to view the current Run 3 results.</p>
+  </div>
+</main>
+</div>
+<script>
+  (() => {
+    document.querySelectorAll('figure').forEach(figure => {
+      const image = figure.querySelector('img');
+      if (!image || figure.querySelector('.plot-actions')) return;
+
+      const name = image.alt || 'plot';
+      const toolbar = document.createElement('div');
+      toolbar.className = 'plot-actions';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'Copy';
+      copy.setAttribute('aria-label', 'Copy ' + name + ' image');
+      const download = document.createElement('a');
+      download.textContent = 'Download';
+      download.href = image.src;
+      download.download = (name.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || 'plot') + '.png';
+      download.setAttribute('aria-label', 'Download ' + name + ' as PNG');
+      const status = document.createElement('span');
+      status.className = 'plot-status';
+      status.setAttribute('role', 'status');
+      toolbar.append(copy, download, status);
+      figure.append(toolbar);
+
+      copy.addEventListener('click', async () => {
+        status.textContent = '';
+        if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) {
+          status.textContent = 'Image copying is unavailable here. Use Download, or open over HTTPS/localhost.';
+          return;
+        }
+        copy.disabled = true;
+        try {
+          // Start the clipboard write during the click to preserve user activation in Safari.
+          const png = fetch(image.src).then(response => {
+            if (!response.ok) throw new Error('Could not read plot');
+            return response.blob();
+          });
+          await navigator.clipboard.write([new ClipboardItem({'image/png': png})]);
+          status.textContent = 'Copied!';
+        } catch (error) {
+          status.textContent = 'Could not copy image. Allow clipboard access or use Download.';
+        } finally {
+          copy.disabled = false;
+        }
+      });
+    });
+  })();
+
+  // Run after the debug log has been appended, including in standalone reports.
+  document.addEventListener('DOMContentLoaded', () => {
+    const nav = document.querySelector('.report-navigation');
+    if (nav) {
+      const resize = () => document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
+      new ResizeObserver(resize).observe(nav);
+      resize();
+    }
+    const pages = document.querySelectorAll('[data-report-page]');
+    for (const page of pages.length ? pages : [document.body]) {
+      if (page.querySelector('.report-tools')) continue;
+      const bar = document.createElement('div');
+      bar.className = 'report-tools';
+      const tools = document.createElement('div');
+      tools.className = 'wrap';
+      bar.append(tools);
+      let select = page.querySelector('#sample-select, #roc-dataset');
+      if (page.id === 'datasets') {
+        const cards = Array.from(page.querySelectorAll('article'));
+        select = document.createElement('select');
+        select.id = 'catalog-select';
+        select.add(new Option('All datasets', 'all'));
+        cards.forEach((card, i) => select.add(new Option(card.querySelector('h2').firstChild.textContent, i)));
+        select.addEventListener('change', () => {
+          cards.forEach((card, i) => { card.hidden = select.value !== 'all' && select.value !== String(i); });
+          window.scrollTo(0, 0);
+        });
+      }
+      if (select) {
+        const label = page.querySelector('label[for="' + select.id + '"]') || document.createElement('label');
+        label.htmlFor = select.id;
+        label.textContent = select.id === 'roc-dataset' ? 'ROC dataset' : 'Dataset';
+        tools.append(label, select);
+        page.querySelector('.picker')?.remove();
+      }
+      const stage = page.id || document.querySelector('.navbar .sub')?.textContent.trim() || 'report';
+      for (const log of page.querySelectorAll('pre.log')) {
+        const debug = !!log.closest('.debug-logs');
+        const button = document.createElement('button');
+        button.textContent = debug ? 'Download debug log' : 'Download training log';
+        button.addEventListener('click', () => {
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(new Blob([log.textContent], {type: 'text/plain;charset=utf-8'}));
+          link.download = [document.body.dataset.run, document.body.dataset.study, stage, debug ? 'debug' : 'training'].filter(Boolean).join('-') + '.log';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        });
+        tools.append(button);
+      }
+      if (tools.childElementCount) page.insertBefore(bar, page.querySelector('.hero, main'));
+    }
+  }, {once: true});
+</script>
+<script>
+  (() => {
+    const pages = Array.from(document.querySelectorAll('[data-report-page]'));
+    const links = document.querySelectorAll('[data-report-link]');
+    function showReport() {
+      syncStudyLink();
+      const selected = pages.find(page => '#' + page.id === location.hash) || pages[0];
+      pages.forEach(page => { page.hidden = page !== selected; });
+      links.forEach(link => {
+        if (link.dataset.reportLink === selected.id) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      });
+    }
+    links.forEach(link => link.addEventListener('click', event => {
+      event.preventDefault();
+      if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+      showReport();
+      window.scrollTo(0, 0);
+    }));
+
+    const studyLink = document.querySelector('[data-study-link]');
+    function syncStudyLink() {
+      studyLink.hash = location.hash;
+    }
+    const runButton = document.querySelector('.run-switch');
+    // Run 4 currently publishes AOD only.
+    runButton.hidden = document.body.dataset.study === 'daod' ||
+      location.protocol !== 'https:' || location.hostname !== 'rogerjanusiak.github.io';
+    const alternate = runButton.dataset.other;
+    const host = window.frameElement;
+    if (host?.id === 'alternate-report') {
+      runButton.addEventListener('click', () => {
+        host.dispatchEvent(new CustomEvent('return-to-report', {detail: location.hash}));
+      });
+    } else if (!runButton.hidden) {
+      runButton.addEventListener('click', () => {
+        const frame = document.createElement('iframe');
+        frame.id = 'alternate-report';
+        frame.title = runButton.textContent;
+        frame.src = '/calratio-triggerbdt-' + alternate + '/' + location.hash;
+        const content = document.querySelector('#local-report');
+        const status = document.querySelector('#run-status');
+        status.textContent = 'Loading Run ' + alternate.slice(-1) + '…';
+        status.hidden = false;
+        frame.hidden = true;
+        runButton.disabled = true;
+        function restore(hash) {
+          frame.remove();
+          content.hidden = false;
+          runButton.disabled = false;
+          status.hidden = true;
+          if (hash !== location.hash) {
+            history.replaceState(null, '', location.pathname + location.search + hash);
+            showReport();
+            window.scrollTo(0, 0);
+          }
+          runButton.focus({preventScroll: true});
+        }
+        frame.addEventListener('return-to-report', event => restore(event.detail));
+        frame.addEventListener('load', () => {
+          if (frame.contentDocument?.body?.dataset.run !== alternate ||
+              (frame.contentDocument.body.dataset.study || 'aod') !== document.body.dataset.study) {
+            restore(location.hash);
+            status.textContent = 'Could not load the other report. Try again later.';
+            status.hidden = false;
+            return;
+          }
+          status.hidden = true;
+          content.hidden = true;
+          frame.hidden = false;
+          frame.focus();
+        }, {once: true});
+        document.body.append(frame);
+      });
+    }
+
+    window.addEventListener('hashchange', showReport);
+    window.addEventListener('popstate', showReport);
+    showReport();
+  })();
+</script>
+</body>
+</html>

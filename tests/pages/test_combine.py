@@ -93,3 +93,37 @@ def test_combine_reports_writes_nothing_when_no_inputs_found(tmp_path):
 
     assert written == []
     assert not output.exists()
+
+
+def test_study_pages_keep_reports_separate(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+    from calratiotriggerbdt.cli import app
+
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    aod = pages / "site/index.html"
+    daod = pages / "site/daod.html"
+    for stage in ("fetch", "train", "test"):
+        (pages / f"run3_aod_{stage}_report.html").write_text(_FAKE_REPORT.replace("real content", f"aod-{stage}"))
+        (pages / f"{stage}_report.html").write_text(_FAKE_REPORT.replace("real content", "legacy"))
+    assert runner.invoke(app, ["pages"]).exit_code == 0
+    first = aod.read_text()
+    assert 'data-study="aod"' in first and 'href="daod.html"' in first
+    assert "legacy" not in first
+    assert runner.invoke(app, ["pages", "--daod"]).exit_code != 0
+    pending = daod.read_text()
+    assert "Pending" in pending and 'href="index.html"' in pending
+    assert "aod-fetch" not in pending and "legacy" not in pending
+    for stage in ("fetch", "train", "test"):
+        (pages / f"run3_daod_{stage}_report.html").write_text(_FAKE_REPORT.replace("real content", f"offline-{stage}"))
+    assert runner.invoke(app, ["pages", "--daod"]).exit_code == 0
+    final = daod.read_text()
+    assert 'data-study="daod"' in final and "Pending" not in final
+    for stage in ("fetch", "train", "test"):
+        assert f"offline-{stage}" in final and f"aod-{stage}" not in final
+        assert f"aod-{stage}" in first and f"offline-{stage}" not in first
+    assert aod.read_text() == first
+    assert runner.invoke(app, ["pages"]).exit_code == 0
+    assert daod.read_text() == final

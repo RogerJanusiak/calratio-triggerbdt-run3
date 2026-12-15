@@ -5,6 +5,7 @@ import typer
 from rich.console import Console
 
 from calratiotriggerbdt.pages.combine import combine_reports
+from calratiotriggerbdt.core.report_paths import report_path_for
 
 app = typer.Typer()
 console = Console()
@@ -12,29 +13,30 @@ console = Console()
 
 @app.command()
 def pages(
-    fetch_report: Path = typer.Option(
-        Path("pages/fetch_report.html"), "--fetch-report",
+    daod: bool = typer.Option(False, "--daod", help="Build the DAOD page from pages/run3_daod_*_report.html."),
+    fetch_report: Optional[Path] = typer.Option(
+        None, "--fetch-report",
         help="rjbdt fetch's report - skipped if it doesn't exist",
     ),
-    train_report: Path = typer.Option(
-        Path("pages/train_report.html"), "--train-report",
+    train_report: Optional[Path] = typer.Option(
+        None, "--train-report",
         help="rjbdt train's report - skipped if it doesn't exist",
     ),
     test_report: Optional[Path] = typer.Option(
         None, "--test-report", "--results-report",
         help="Report produced by rjbdt test - skipped if it doesn't exist",
     ),
-    output: Path = typer.Option(
-        Path("pages/site/index.html"), "--output", "-o",
-        help="Where to write the combined HTML file (defaults to pages/site/index.html, matching GitHub Pages)",
+    output: Optional[Path] = typer.Option(
+        None, "--output", "-o",
+        help="Combined HTML under pages/site/ (index.html for AOD, daod.html for DAOD).",
     ),
 ) -> None:
     """Combine the fetch, train and test reports into one HTML file."""
-    if test_report is None:
-        test_report = Path("pages/test_report.html")
-        if not test_report.exists():
-            test_report = Path("pages/results_report.html")
-    written = combine_reports(fetch_report, train_report, test_report, output)
+    fetch_report = fetch_report or report_path_for("fetch", daod)
+    train_report = train_report or report_path_for("train", daod)
+    test_report = test_report or report_path_for("test", daod)
+    output = output or Path("pages/site") / ("daod.html" if daod else "index.html")
+    written = combine_reports(fetch_report, train_report, test_report, output, daod=daod)
 
     if not written:
         console.print("[yellow]No reports found - nothing written[/yellow]")
