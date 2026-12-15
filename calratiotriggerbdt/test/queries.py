@@ -6,6 +6,7 @@ import uproot
 from servicex import Sample
 
 from func_adl_servicex_xaodr25 import FADLStream, FuncADLQueryPHYS, cpp_float
+from func_adl_servicex_xaodr25.trigger import tdt_chain_fired
 from func_adl_servicex_xaodr25.xAOD.eventinfo_v1 import EventInfo_v1
 from func_adl_servicex_xaodr25.xAOD.jet_v1 import Jet_v1
 from func_adl_servicex_xaodr25.xAOD.trackparticle_v1 import TrackParticle_v1
@@ -27,6 +28,7 @@ class TopLevelEvent:
     primary_vertices: FADLStream[Vertex_v1]
     truth_jets: FADLStream[Jet_v1]
     llps: FADLStream[TruthParticle_v1]
+    passed_l1: bool
 
 
 def get_full_query(config: FetchConfig, is_signal: bool = False):
@@ -35,6 +37,7 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
     query_preselection = query.Select(
         lambda e: TopLevelEvent(
             event_info=e.EventInfo("EventInfo"),
+            passed_l1=True,
             jets=e.Jets(containers.jets, calibrate=False).Where(
                 lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
             ),
@@ -64,11 +67,38 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
             primary_vertices=e.primary_vertices,
             truth_jets=e.truth_jets,
             llps=e.llps,
+            passed_l1=True,
         )
     )
 
     trigger = config.active_trigger
-    if trigger:
+    event_trigger = bool(trigger) and config.input_format == "daod"
+    if event_trigger:
+        # Keep failed events for the inclusive denominator. DAOD has no HLT jet matching.
+        query_preselection = query_preselection.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.event_info,
+                jets=e.jets,
+                tracks=e.tracks,
+                primary_vertices=e.primary_vertices,
+                truth_jets=e.truth_jets,
+                llps=e.llps,
+                passed_l1=tdt_chain_fired(trigger),
+            )
+        )
+        # Preserve event counts and weights, but send no objects for failed events.
+        query_preselection = query_preselection.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.event_info,
+                jets=e.jets.Where(lambda j: e.passed_l1),
+                tracks=e.tracks.Where(lambda t: e.passed_l1),
+                primary_vertices=e.primary_vertices,
+                truth_jets=e.truth_jets.Where(lambda j: e.passed_l1),
+                llps=e.llps.Where(lambda p: e.passed_l1),
+                passed_l1=e.passed_l1,
+            )
+        )
+    elif trigger:
         jet_c = containers.jets
         query_preselection = query_preselection.Select(
             lambda e: TopLevelEvent(
@@ -78,6 +108,7 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
                 primary_vertices=e.primary_vertices,
                 truth_jets=e.truth_jets,
                 llps=e.llps,
+                passed_l1=True,
             )
         )
         if not is_signal:
@@ -89,10 +120,11 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
                     primary_vertices=e.primary_vertices,
                     truth_jets=e.truth_jets.Where(lambda j: e.jets.Count() > 0),
                     llps=e.llps,
+                    passed_l1=True,
                 )
             )
 
-    has_trigger = bool(trigger)
+    match_jets = bool(trigger) and not event_trigger
     has_width = config.input_format == "daod"
 
     if is_signal:
@@ -101,7 +133,7 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
                 "runNumber": e.event_info.runNumber(),
                 "eventNumber": e.event_info.eventNumber(),
                 "mcEventWeight": e.event_info.mcEventWeight(0),
-                "passedPreselection": e.jets.Count() > 0 if has_trigger else True,
+                "passedPreselection": e.jets.Count() > 0 if match_jets else e.passed_l1,
                 "mu": e.event_info.averageInteractionsPerCrossing(),
 
                 "jet_pt": [j.pt() / 1000.0 for j in e.jets],
@@ -144,7 +176,7 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
             "runNumber": e.event_info.runNumber(),
             "eventNumber": e.event_info.eventNumber(),
             "mcEventWeight": e.event_info.mcEventWeight(0),
-            "passedPreselection": e.jets.Count() > 0 if has_trigger else True,
+            "passedPreselection": e.jets.Count() > 0 if match_jets else e.passed_l1,
             "mu": e.event_info.averageInteractionsPerCrossing(),
 
             "jet_pt": [j.pt() / 1000.0 for j in e.jets],
@@ -176,8 +208,8 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
     )
 
 
-def dataset_name(index: int, tag: str) -> str:
-    return servicex_name(f"{index:04d}_{tag}")
+def dataset_name(index: int, tag: str, input_format: str) -> str:
+    return servicex_name(f"{index:04d}_{tag}", input_format)
 
 
 def build_samples(config: FetchConfig) -> list[Sample]:
@@ -186,7 +218,7 @@ def build_samples(config: FetchConfig) -> list[Sample]:
         info = parse_dataset(dataset, is_signal)
         samples.append(
             Sample(
-                Name=dataset_name(i, info.tag),
+                Name=dataset_name(i, info.tag, config.input_format),
                 Dataset=servicex_dataset(dataset, config),
                 Query=get_full_query(config, info.is_signal),
             )
@@ -230,13 +262,19 @@ def background_preselection_efficiencies(config: FetchConfig, scoring_files: dic
         if efficiency is not None:
             efficiencies[dataset] = efficiency
             continue
-        query = FuncADLQueryPHYS().Select(lambda e: {
-            "weight": e.EventInfo("EventInfo").mcEventWeight(0),
-            "passed": e.Jets(jet_container, calibrate=False)
-                .Where(lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV)
-                .Where(lambda j: tdt_jet_passed(trigger, j, jet_container)).Count() > 0,
-        })
-        sample = Sample(Name=servicex_name(f"preselection_{index}"), Dataset=servicex_dataset(dataset, config), Query=query)
+        if config.input_format == "daod":
+            query = FuncADLQueryPHYS().Select(lambda e: {
+                "weight": e.EventInfo("EventInfo").mcEventWeight(0),
+                "passed": tdt_chain_fired(trigger),
+            })
+        else:
+            query = FuncADLQueryPHYS().Select(lambda e: {
+                "weight": e.EventInfo("EventInfo").mcEventWeight(0),
+                "passed": e.Jets(jet_container, calibrate=False)
+                    .Where(lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV)
+                    .Where(lambda j: tdt_jet_passed(trigger, j, jet_container)).Count() > 0,
+            })
+        sample = Sample(Name=servicex_name(f"preselection_{index}", config.input_format), Dataset=servicex_dataset(dataset, config), Query=query)
         missing.append((dataset, sample))
 
     if missing:
@@ -257,7 +295,7 @@ def iter_data(config: FetchConfig, all_events: bool = True, on_dataset=None):
 
     for i, (dataset, is_signal) in enumerate(config.datasets(), 1):
         info = parse_dataset(dataset, is_signal)
-        name = dataset_name(i, info.tag)
+        name = dataset_name(i, info.tag, config.input_format)
         if on_dataset is not None:
             on_dataset(name)
         batches = [rows for file, entries in heldout_files(results[name], config.output_dir, dataset, all_events)

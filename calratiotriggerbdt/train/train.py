@@ -3,7 +3,7 @@ from typing import Optional
 
 import typer
 
-from calratiotriggerbdt.core.config import DEFAULT_CONFIG_FILE, DEFAULT_OUTPUT_DIR, DEFAULT_VETO_MODEL_PATH, set_logging
+from calratiotriggerbdt.core.config import DEFAULT_OUTPUT_DIR, DEFAULT_VETO_MODEL_PATH, set_logging
 from calratiotriggerbdt.core.report_paths import report_path_for
 
 app = typer.Typer()
@@ -22,14 +22,14 @@ def train(
         "-o",
         help="Path to save the trained model (XGBoost JSON format)",
     ),
-    config_file: Path = typer.Option(
-        DEFAULT_CONFIG_FILE,
+    config_file: Optional[Path] = typer.Option(
+        None,
         "--config",
         "-c",
         exists=True,
         help="YAML config to read background_xsec/luminosity_fb from, for "
         "cross-section-weighting background training rows across JZ slices "
-        "(defaults to calratiotriggerbdt/core/samples.yaml)",
+        "(defaults to samples_daod.yaml with --daod, samples.yaml otherwise)",
     ),
     plot_dir: Optional[Path] = typer.Option(
         None,
@@ -49,7 +49,7 @@ def train(
         help="Write the training report (on by default)",
     ),
     daod: bool = typer.Option(
-        False, "--daod", help="Use the DAOD report filename for offline training data.",
+        False, "--daod", help="Include offline jet width and use the DAOD training report filename.",
     ),
     gev_cut: bool = typer.Option(
         False,
@@ -85,11 +85,11 @@ def train(
     from calratiotriggerbdt.core.versioning import using_run_version
 
     with using_run_version(version), record_report_debug_logs(report_path if report else None):
-        from calratiotriggerbdt.core.config import load_config
+        from calratiotriggerbdt.core.config import load_study_config
 
         from .training import train as run_train
 
-        config = load_config(config_file)
+        config = load_study_config(config_file, daod)
 
         run_train(
             input_dir,
@@ -101,6 +101,7 @@ def train(
             background_xsec=config.background_xsec,
             luminosity_fb=config.luminosity_fb,
             weight_background=weight_background,
+            daod=daod,
         )
 
 if __name__ == "__main__":

@@ -250,7 +250,7 @@ def test_scan_continues_after_missing_training_metadata(tmp_path):
 
     metadata = tmp_path / f"{sanitize_for_filename(second)}_n_events.json"
     metadata.write_text(json.dumps({"dataset": second, "n_events": 0, "reserved_events": []}))
-    delivered = {f"run3_triggerbdt_{__version__}_0001_mH1_mS1_ct1": ["unused.root"], f"run3_triggerbdt_{__version__}_0002_mH1_mS1_ct1": []}
+    delivered = {f"run3_triggerbdt_AOD_{__version__}_0001_mH1_mS1_ct1": ["unused.root"], f"run3_triggerbdt_AOD_{__version__}_0002_mH1_mS1_ct1": []}
     scan = run_scan(cfg, np.array([0.5]), delivered)
     assert scan["dataset_status"] == {
         first: "Skipped due to missing training metadata",
@@ -263,7 +263,7 @@ def test_on_resume_progress_ticks_once_per_dataset_in_order():
     delivered = {f"000{i}_mH1_mS1_ct1": [f"f{i}"] for i in range(1, 4)}
     calls = []
 
-    with patch("calratiotriggerbdt.test.scan.queries.dataset_name", side_effect=lambda i, t: f"000{i}_{t}"), \
+    with patch("calratiotriggerbdt.test.scan.queries.dataset_name", side_effect=lambda i, t, fmt: f"000{i}_{t}"), \
          patch("calratiotriggerbdt.test.scan.heldout_files", return_value=[("f", None)]), \
          patch("calratiotriggerbdt.test.scan._run_on_process_pool", return_value=iter([])):
         run_scan(
@@ -345,7 +345,7 @@ def test_both_background_denominators_from_inclusive_checkpoints(tmp_path):
     )
     delivered = {}
     for index, dataset in enumerate(datasets, 1):
-        name = f"run3_triggerbdt_{__version__}_000{index}_JZ{index}"
+        name = f"run3_triggerbdt_AOD_{__version__}_000{index}_JZ{index}"
         delivered[name] = ["cached.root"]
         counter = WeightedCounter()
         counter.add(np.ones(100), [np.arange(100) < (1 if index == 1 else 10)])
@@ -414,17 +414,20 @@ def test_roc_selector_pairs_each_dataset_with_the_opposite_aggregate(tmp_path):
     assert "Per-dataset results" not in document
 
 
-def test_veto_score_uses_vector_pt_and_eta_properties():
+@pytest.mark.parametrize("names", [None, ["jet_pt", "jet_eta", "jet_emf", "jet_timing"]])
+def test_veto_score_uses_vector_pt_and_eta_properties(names):
+    from calratiotriggerbdt.core.processing import FEATURES
     from unittest.mock import Mock
     from calratiotriggerbdt.test.veto_emulation import score
     from tests.fetch.test_processing import load_tiny_track_model, make_full_chunk
 
     jets = make_full_chunk(is_signal=False)
-    model = Mock()
+    model = Mock(feature_names=names)
     model.predict.return_value = np.array([0.8, 0.2])
     with patch("calratiotriggerbdt.test.veto_emulation.load_models", return_value=(load_tiny_track_model(), model)):
         scored = score(jets)
     matrix = model.predict.call_args.args[0]
+    assert matrix.feature_names == (names or FEATURES)
     assert matrix.feature_names[:2] == ["jet_pt", "jet_eta"]
     np.testing.assert_allclose(matrix.get_data().toarray()[:, :2], [[50., 0.], [5., 0.]])
     np.testing.assert_allclose(scored.bdt_score.to_list(), [[0.8, 0.2]])

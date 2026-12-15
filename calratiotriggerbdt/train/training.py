@@ -92,6 +92,7 @@ def train(
     background_xsec: Optional[dict[int, dict]] = None,
     luminosity_fb: float = 1.0,
     weight_background: bool = False,
+    daod: bool = False,
 ) -> xgb.Booster:
     log_buffer = io.StringIO()
     log_handler = logging.StreamHandler(log_buffer)
@@ -105,7 +106,7 @@ def train(
         with contextlib.redirect_stdout(_Tee(sys.stdout, log_buffer)):
             model, report_context = _run_training(
                 input_dir, output_model, apply_gev_cut, apply_calratio_cut,
-                background_xsec or {}, luminosity_fb, weight_background,
+                background_xsec or {}, luminosity_fb, weight_background, daod=daod,
             )
     finally:
         logger.removeHandler(log_handler)
@@ -192,6 +193,7 @@ def _run_training(
     background_xsec: dict[int, dict],
     luminosity_fb: float = 1.0,
     weight_background: bool = False,
+    daod: bool = False,
 ) -> tuple[xgb.Booster, dict]:
     df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut)
     background_xsec = with_sum_of_weights(background_xsec, sum_of_weights_from_fetch_output(input_dir))
@@ -227,8 +229,12 @@ def _run_training(
         len(train_df), len(val_df), weight_background,
     )
 
-    X_train, y_train, w_train = train_df[FEATURES], train_df[LABEL], train_df["weight"]
-    X_val, y_val, w_val = val_df[FEATURES], val_df[LABEL], val_df["eval_weight"]
+    features = FEATURES if daod else [name for name in FEATURES if name != "jet_width"]
+    if daod and not np.isfinite(train_df["jet_width"]).any():
+        raise ValueError("DAOD training requires finite jet_width values. Check the fetch directory and --daod.")
+    logger.info("Training features: %s", ", ".join(features))
+    X_train, y_train, w_train = train_df[features], train_df[LABEL], train_df["weight"]
+    X_val, y_val, w_val = val_df[features], val_df[LABEL], val_df["eval_weight"]
 
     dtrain = xgb.DMatrix(X_train, label=y_train, weight=w_train)
     dval = xgb.DMatrix(X_val, label=y_val, weight=w_val)

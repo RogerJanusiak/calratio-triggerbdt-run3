@@ -76,10 +76,13 @@ def build_summary_rows(scan: dict) -> list[tuple[str, str]]:
             f"{current_trigger_signal_efficiency[0]:.4%} +/- {current_trigger_signal_efficiency_error[0]:.4%}",
         ),
     ]
-    if scan.get("preselection_trigger") and scan["inclusive_background_yield"] > 0:
+    seed = scan.get("preselection_trigger")
+    if seed and not scan.get("event_only_trigger"):
+        seed = f"a ≥30 GeV jet matched to {seed}"
+    if seed and scan["inclusive_background_yield"] > 0:
         full_acceptance = scan["current_trigger_background"].fired_weight[0] / scan["inclusive_background_yield"]
         rows.extend([
-            ("Background preselection", f'{scan["preselection_trigger"]}, matched jet pT ≥ 30 GeV'),
+            ("Background preselection", seed),
             ("Background acceptance including preselection (scored datasets)", f"{100 * full_acceptance:.5g}%"),
         ])
     full_signal, full_signal_error = scan["full_trigger"]["current_trigger_signal"].efficiency()
@@ -87,8 +90,7 @@ def build_summary_rows(scan: dict) -> list[tuple[str, str]]:
     window = "All eligible events" if scan["all_events"] else "Up to 10,000 eligible events per dataset"
     rows.append(("Held-out sample", window + ", excluding fetch-reserved training IDs by dataset, run and event."))
     fid = scan["fiducial"]
-    seed = (f'a ≥30 GeV jet matched to {scan["preselection_trigger"]}'
-            if scan["preselection_trigger"] else "no trigger preselection")
+    seed = seed or "no trigger preselection"
     rows.append(("Signal efficiency definition",
                  f"The full-trigger denominator includes all held-out signal events. The after-preselection "
                  f"denominator requires {seed} and at least one LLP with "

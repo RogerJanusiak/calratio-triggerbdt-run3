@@ -5,7 +5,7 @@ import numpy as np
 import typer
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, TimeElapsedColumn
 
-from calratiotriggerbdt.core.config import DEFAULT_CONFIG_FILE, DEFAULT_VETO_MODEL_PATH, select_input_format, set_logging
+from calratiotriggerbdt.core.config import DEFAULT_VETO_MODEL_PATH, set_logging
 from calratiotriggerbdt.core.report_paths import report_path_for
 
 app = typer.Typer()
@@ -21,9 +21,9 @@ SCORE_CUTS = np.concatenate([
 
 @app.command(name="test")
 def test(
-    config_file: Path = typer.Option(
-        DEFAULT_CONFIG_FILE, "--config", "-c", exists=True,
-        help="YAML config listing the signal/background datasets (defaults to calratiotriggerbdt/core/samples.yaml)",
+    config_file: Optional[Path] = typer.Option(
+        None, "--config", "-c", exists=True,
+        help="YAML config listing the signal/background datasets (defaults to samples_daod.yaml with --daod, samples.yaml otherwise)",
     ),
     daod: bool = typer.Option(False, "--daod", help="Use DAOD offline containers."),
     training_dir: Optional[Path] = typer.Option(None, "--training-dir", help="Fetch outputs used to train this model."),
@@ -78,7 +78,7 @@ def test(
 
         import calratiotriggerbdt.test.queries as queries
         import calratiotriggerbdt.test.veto_emulation as veto_emulation
-        from calratiotriggerbdt.core.config import load_config
+        from calratiotriggerbdt.core.config import load_study_config
 
         if not fetch_only:
             from calratiotriggerbdt.test.scan import run_scan
@@ -97,8 +97,7 @@ def test(
             veto_emulation.veto_model_path = veto_model
             veto_emulation._veto_bdt = None
 
-        config = load_config(config_file)
-        select_input_format(config, daod)
+        config = load_study_config(config_file, daod)
         if training_dir is not None:
             config.output_dir = training_dir
         if checkpoint_dir is None:
