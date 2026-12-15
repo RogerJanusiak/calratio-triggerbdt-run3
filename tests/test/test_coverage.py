@@ -54,10 +54,10 @@ def _run_with_delivery(monkeypatch, *, skip_reason=None):
                     missing: ['missing1.root', 'missing2.root']},
         background_xsec={801167: dict(cross_section_pb=1., filter_efficiency=1.)},
     )
-    delivered = {dataset_name(1, 'mH125_mS55_ct1'): ['sig.root'],
-                 dataset_name(2, 'JZ2'): ['bg1.root', 'bg2.root']}
+    delivered = {dataset_name(1, 'mH125_mS55_ct1', 'aod'): ['sig.root'],
+                 dataset_name(2, 'JZ2', 'aod'): ['bg1.root', 'bg2.root']}
     if skip_reason is not None:
-        delivered[dataset_name(3, 'JZ3')] = ['missing1.root', 'missing2.root']
+        delivered[dataset_name(3, 'JZ3', 'aod')] = ['missing1.root', 'missing2.root']
 
     def heldout(files, directory, dataset, *args, **kwargs):
         if dataset == missing and skip_reason == 'metadata':

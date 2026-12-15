@@ -262,7 +262,7 @@ def run_scan(
         if i > 1 and on_resume_progress is not None:
             on_resume_progress(i - 1, len(all_datasets))
         info = parse_dataset(dataset, is_signal)
-        name = queries.dataset_name(i, info.tag)
+        name = queries.dataset_name(i, info.tag, config.input_format)
         expected_files = config.file_lists.get(dataset)
         limit = config.num_files_for(dataset)
         requested = (len(expected_files[:limit] if limit else expected_files)

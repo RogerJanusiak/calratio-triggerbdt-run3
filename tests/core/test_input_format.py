@@ -47,6 +47,22 @@ def test_queries_build_for_both_formats():
             assert "passedPreselection" in score
 
 
+@pytest.mark.parametrize("is_signal", [True, False])
+def test_daod_scoring_gates_objects_without_dropping_events(is_signal):
+    from calratiotriggerbdt.test.queries import get_full_query
+
+    cfg = FetchConfig(input_format="daod")
+    selection = get_full_query(cfg, is_signal).generate_selection_string()
+    assert "(call Where " not in selection  # no top-level event filter
+    for field, item in (("jets", "j"), ("tracks", "t"), ("truth_jets", "j"), ("llps", "p")):
+        assert (
+            f"(call (attr (attr e '{field}') 'Where') (lambda (list {item}) (attr e 'passed_l1')))"
+            in selection
+        )
+    assert "'passedPreselection'" in selection
+    assert "'mcEventWeight'" in selection
+
+
 def test_missing_width_becomes_nan():
     import awkward as ak
     import numpy as np
@@ -72,3 +88,37 @@ def test_aod_has_no_truth_jet_container_so_the_stream_is_always_empty():
     assert c.truth_jets is None
     assert c.truth_jet_source == c.jets  # nothing new is requested from the file
     assert c.truth_jet_pt_floor > 1e20  # no jet can pass, so truth_jet_pt is []
+
+
+def test_daod_selects_offline_samples_without_aod_file_lists():
+    from calratiotriggerbdt.core.config import load_study_config
+
+    config = load_study_config(None, True)
+    assert config.active_trigger == "L1_jJ160"
+    assert config.signal and config.background
+    assert all(".deriv.DAOD_LLP1." in did for did, _ in config.datasets())
+    assert not config.file_lists
+    assert [did.split("_jj_")[1].split(".")[0] for did in config.background] == ["JZ2", "JZ3"]
+    assert set(config.background_xsec) == {801167, 801168}
+    assert set(config.num_files_overrides) <= set(config.signal + config.background)
+    assert load_study_config(None, False).file_lists
+
+
+def test_daod_matches_aod_signal_points_and_background_slices():
+    from calratiotriggerbdt.core.config import load_study_config, parse_dataset
+
+    aod = load_study_config(None, False)
+    daod = load_study_config(None, True)
+    assert all("_s4159_" in did for did in daod.signal)
+    assert len({parse_dataset(did, True).tag for did in daod.signal}) == 14
+    assert [(parse_dataset(did, sig).tag, sig) for did, sig in daod.datasets()] == [
+        (parse_dataset(did, sig).tag, sig) for did, sig in aod.datasets()
+    ]
+
+
+def test_daod_rejects_explicit_aod_sample_list():
+    import typer
+    from calratiotriggerbdt.core.config import DEFAULT_CONFIG_FILE, load_study_config
+
+    with pytest.raises(typer.BadParameter, match="AOD dataset"):
+        load_study_config(DEFAULT_CONFIG_FILE, True)

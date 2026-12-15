@@ -4,7 +4,6 @@ from typing import Optional
 import typer
 
 from calratiotriggerbdt.core.config import (
-    DEFAULT_CONFIG_FILE,
     DEFAULT_DAOD_MODEL_PATH,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_VETO_MODEL_PATH,
@@ -29,14 +28,14 @@ def train(
         help="Path to save the trained model (XGBoost JSON format). "
         "DAOD also saves a sibling model with _without_width before the extension.",
     ),
-    config_file: Path = typer.Option(
-        DEFAULT_CONFIG_FILE,
+    config_file: Optional[Path] = typer.Option(
+        None,
         "--config",
         "-c",
         exists=True,
         help="YAML config to read background_xsec/luminosity_fb from, for "
         "cross-section-weighting background training rows across JZ slices "
-        "(defaults to calratiotriggerbdt/core/samples.yaml)",
+        "(defaults to samples_daod.yaml with --daod, samples.yaml otherwise)",
     ),
     plot_dir: Optional[Path] = typer.Option(
         None,
@@ -93,12 +92,11 @@ def train(
     from calratiotriggerbdt.core.versioning import using_run_version
 
     with using_run_version(version), record_report_debug_logs(report_path if report else None):
-        from calratiotriggerbdt.core.config import load_config, select_input_format
+        from calratiotriggerbdt.core.config import load_study_config
 
         from .training import train as run_train
 
-        config = load_config(config_file)
-        select_input_format(config, daod)
+        config = load_study_config(config_file, daod)
 
         run_train(
             input_dir,

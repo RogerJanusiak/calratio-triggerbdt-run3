@@ -150,7 +150,7 @@ def build_query(config: FetchConfig, is_signal: bool):
 
 def build_sample(name: str, dataset: str, is_signal: bool, config: FetchConfig) -> Sample:
     return Sample(
-        Name=servicex_name(name),
+        Name=servicex_name(name, config.input_format),
         Dataset=servicex_dataset(dataset, config),
         Query=build_query(config, is_signal),
     )

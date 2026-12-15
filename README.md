@@ -33,7 +33,7 @@ rjbdt train --version 1.2.0-study1
 rjbdt test --version 1.2.0-study1
 ```
 
-ServiceX sample names include that run version, for example `run3_triggerbdt_1.2.0-study1_0001_JZ2`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
+ServiceX sample names include the input format and run version, for example `run3_triggerbdt_AOD_1.2.0-study1_0001_JZ2` or `run3_triggerbdt_DAOD_1.2.0-study1_0001_JZ2`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
 
 Release tags must exactly match the package version, for example `1.2.0` (without a `v` prefix). The release workflow checks this match and creates a GitHub release when a matching numeric version tag is pushed. A command's `--version` label does not change the package or release version.
 
@@ -49,9 +49,9 @@ rjbdt fetch -v
 
 For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:` in the YAML; null disables it): only events that fired it, and only jets matching an HLT jet from it (dR < 0.01), are kept. HLT jets also have no `Width` attribute, so on AOD `jet_width` is NaN.
 
-With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. All offline jets remain eligible without HLT matching. Set `trigger: null` to disable the requirement. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
+With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. Fetch skips failed events. Test keeps their event metadata for inclusive efficiency calculations and downloads physics objects only for passing events. All offline jets in passing events remain eligible without HLT matching. Set `trigger: null` to disable the requirement. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
 
-(Uses `calratiotriggerbdt/core/samples.yaml` by default; pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.)
+Fetch, train and test use `core/samples.yaml` for AOD and `core/samples_daod.yaml` for DAOD. Both lists cover the same 14 signal points and JZ2–JZ3 in the same order. DAOD uses one mc23a (`s4159`) dataset per point. Pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.
 
 By default, fetch reads up to 20,000 events per dataset before the training/validation split. This counts events after the ServiceX trigger selection. The configured files can yield fewer events. Use `--max-events N` for a smaller sample. Fetch skips existing datasets, so use a fresh `--output-dir` when rebuilding an older sample.
 
@@ -127,7 +127,7 @@ The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `sc
 
 ### AOD and DAOD reports
 
-The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. Until the final DAOD reports are ready, keep the pending DAOD page in place.
+The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The published 1.2.0 evaluation covers all 4,129 files across 16 datasets. The expected counts came from the UChicago ServiceX results. Four signal files were recovered separately and scored with the same selection. The public page omits raw debug logs because they can contain signed URLs and local paths.
 
 | Stage | Default AOD file | File with `--daod` |
 | --- | --- | --- |

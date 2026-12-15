@@ -14,6 +14,7 @@ DEFAULT_MODEL_PATH = (
 )
 DEFAULT_OUTPUT_DIR = Path("training_data")
 DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "samples.yaml"
+DEFAULT_DAOD_CONFIG_FILE = DEFAULT_CONFIG_FILE.with_name("samples_daod.yaml")
 DEFAULT_VETO_MODEL_PATH = Path("models/veto_bdt_xgb.json")
 DEFAULT_DAOD_MODEL_PATH = Path("models/veto_bdt_daod.json")
 
@@ -129,6 +130,15 @@ class FetchConfig:
 def set_logging(verbosity: int) -> None:
     levels = (logging.WARNING, logging.INFO, logging.DEBUG)
     logging.basicConfig(level=levels[min(verbosity, 2)], format="%(message)s", force=True)
+
+
+def load_study_config(path: Optional[Path], daod: bool) -> FetchConfig:
+    config = load_config(path or (DEFAULT_DAOD_CONFIG_FILE if daod else DEFAULT_CONFIG_FILE))
+    select_input_format(config, daod)
+    for did, _ in config.datasets():
+        if daod and re.search(r"[._]AOD[._]", did):
+            raise typer.BadParameter(f"DAOD mode received an AOD dataset: {did}. Use a DAOD config or omit --config.")
+    return config
 
 
 def select_input_format(config: FetchConfig, daod: bool) -> None:
