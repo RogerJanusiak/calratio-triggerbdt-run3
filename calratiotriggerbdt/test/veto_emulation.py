@@ -39,7 +39,9 @@ def score(sample):
         "jet_emf": jets.emf,
         **track_features(nearby_tracks.score, nearby_dR),
     }
-    features = pd.DataFrame({name: ak.to_numpy(ak.flatten(columns[name])) for name in FEATURES})
+    # Older models without feature names used the full ten-column layout.
+    names = veto_bdt.feature_names or FEATURES
+    features = pd.DataFrame({name: ak.to_numpy(ak.flatten(columns[name])) for name in names})
 
     bdt_scores_flat = veto_bdt.predict(xgb.DMatrix(features))
     sample["bdt_score"] = ak.unflatten(bdt_scores_flat, ak.num(jets.pt))

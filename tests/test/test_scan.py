@@ -414,17 +414,20 @@ def test_roc_selector_pairs_each_dataset_with_the_opposite_aggregate(tmp_path):
     assert "Per-dataset results" not in document
 
 
-def test_veto_score_uses_vector_pt_and_eta_properties():
+@pytest.mark.parametrize("names", [None, ["jet_pt", "jet_eta", "jet_emf", "jet_timing"]])
+def test_veto_score_uses_vector_pt_and_eta_properties(names):
+    from calratiotriggerbdt.core.processing import FEATURES
     from unittest.mock import Mock
     from calratiotriggerbdt.test.veto_emulation import score
     from tests.fetch.test_processing import load_tiny_track_model, make_full_chunk
 
     jets = make_full_chunk(is_signal=False)
-    model = Mock()
+    model = Mock(feature_names=names)
     model.predict.return_value = np.array([0.8, 0.2])
     with patch("calratiotriggerbdt.test.veto_emulation.load_models", return_value=(load_tiny_track_model(), model)):
         scored = score(jets)
     matrix = model.predict.call_args.args[0]
+    assert matrix.feature_names == (names or FEATURES)
     assert matrix.feature_names[:2] == ["jet_pt", "jet_eta"]
     np.testing.assert_allclose(matrix.get_data().toarray()[:, :2], [[50., 0.], [5., 0.]])
     np.testing.assert_allclose(scored.bdt_score.to_list(), [[0.8, 0.2]])

@@ -71,6 +71,8 @@ Defaults to the fetch default output directory; pass a path to target a differen
 
 ## `rjbdt train` - train the jet-level veto BDT
 
+Use `--daod` consistently for fetch, train and test when using DAOD. AOD training uses nine features including jet timing. DAOD training adds jet width. Keep the two fetch directories and model files separate. Testing follows the feature names and order saved in the model.
+
 Trains an XGBoost model to replace the fixed-dR track veto with a jet-level BDT, from `rjbdt fetch`'s parquet output. See [calratiotriggerbdt/train/README.md](calratiotriggerbdt/train/README.md) for full details (features, weighting, train/val split).
 
 ```bash

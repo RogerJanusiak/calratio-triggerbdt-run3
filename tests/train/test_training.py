@@ -114,3 +114,25 @@ def test_compute_training_weights_signal_dataset_background_rows_stay_flat():
 
     assert weight[:2].tolist() == [1.0, 1.0]
     assert weight[2] == pytest.approx(1.0 * 0.01 * 1000 * 0.5 / 10.0)
+
+
+@pytest.mark.parametrize("daod", [False, True])
+def test_model_features_follow_input_format(monkeypatch, tmp_path, daod):
+    from calratiotriggerbdt.core.processing import FEATURES
+    from calratiotriggerbdt.train import training
+
+    df = pd.DataFrame({name: range(100) for name in FEATURES})
+    df["dsid"] = df["runNumber"] = df["mcEventWeight"] = 1
+    df["eventNumber"] = range(100)
+    df[LABEL] = df["is_signal"] = df.index % 2
+    monkeypatch.setattr(training, "load_data", lambda *args, **kwargs: df.copy())
+    monkeypatch.setattr(training, "NUM_BOOST_ROUND", 2)
+    model = training.train(tmp_path, tmp_path / "model.json", background_xsec=BACKGROUND_XSEC, daod=daod)
+    assert "jet_timing" in model.feature_names
+    assert ("jet_width" in model.feature_names) == daod
+    assert model.num_features() == (10 if daod else 9)
+
+    if daod:
+        df["jet_width"] = float("nan")
+        with pytest.raises(ValueError, match="finite jet_width"):
+            training.train(tmp_path, tmp_path / "bad.json", background_xsec=BACKGROUND_XSEC, daod=True)

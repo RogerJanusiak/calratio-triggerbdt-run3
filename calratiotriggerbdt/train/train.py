@@ -47,6 +47,9 @@ def train(
         "--report/--no-report",
         help="Write the training report (on by default)",
     ),
+    daod: bool = typer.Option(
+        False, "--daod", help="Include offline jet width from DAOD fetch output.",
+    ),
     gev_cut: bool = typer.Option(
         False,
         "--gev-cut",
@@ -80,11 +83,12 @@ def train(
     from calratiotriggerbdt.core.versioning import using_run_version
 
     with using_run_version(version), record_report_debug_logs(report_path if report else None):
-        from calratiotriggerbdt.core.config import load_config
+        from calratiotriggerbdt.core.config import load_config, select_input_format
 
         from .training import train as run_train
 
         config = load_config(config_file)
+        select_input_format(config, daod)
 
         run_train(
             input_dir,
@@ -96,6 +100,7 @@ def train(
             background_xsec=config.background_xsec,
             luminosity_fb=config.luminosity_fb,
             weight_background=weight_background,
+            daod=daod,
         )
 
 if __name__ == "__main__":
