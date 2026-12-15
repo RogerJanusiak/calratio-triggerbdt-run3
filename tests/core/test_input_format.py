@@ -82,7 +82,9 @@ def test_daod_selects_offline_samples_without_aod_file_lists():
     assert config.signal and config.background
     assert all(".deriv.DAOD_LLP1." in did for did, _ in config.datasets())
     assert not config.file_lists
-    assert {entry["tag"] for entry in config.background_xsec.values()} == {f"JZ{i}" for i in range(1, 9)}
+    assert [did.split("_jj_")[1].split(".")[0] for did in config.background] == ["JZ2", "JZ3"]
+    assert set(config.background_xsec) == {801167, 801168}
+    assert set(config.num_files_overrides) <= set(config.signal + config.background)
     assert load_study_config(None, False).file_lists
 
 

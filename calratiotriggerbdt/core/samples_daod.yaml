@@ -46,21 +46,10 @@ samples:
   - mc23_13p6TeV:mc23_13p6TeV.571258.MGPy8EG_A14NNPDF23_NNPDF31ME_mH2000_mS700_ct3400.deriv.DAOD_LLP1.e8577_s4162_r17073_p7106
   - mc23_13p6TeV:mc23_13p6TeV.571258.MGPy8EG_A14NNPDF23_NNPDF31ME_mH2000_mS700_ct3400.deriv.DAOD_LLP1.e8577_s4369_r17072_p7106
   background:
-  - mc23_13p6TeV:mc23_13p6TeV.801166.Py8EG_A14NNPDF23LO_jj_JZ1.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
   - mc23_13p6TeV:mc23_13p6TeV.801167.Py8EG_A14NNPDF23LO_jj_JZ2.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
   - mc23_13p6TeV:mc23_13p6TeV.801168.Py8EG_A14NNPDF23LO_jj_JZ3.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
-  - mc23_13p6TeV:mc23_13p6TeV.801169.Py8EG_A14NNPDF23LO_jj_JZ4.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
-  - mc23_13p6TeV:mc23_13p6TeV.801170.Py8EG_A14NNPDF23LO_jj_JZ5.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
-  - mc23_13p6TeV:mc23_13p6TeV.801171.Py8EG_A14NNPDF23LO_jj_JZ6.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
-  - mc23_13p6TeV:mc23_13p6TeV.801172.Py8EG_A14NNPDF23LO_jj_JZ7.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
-  - mc23_13p6TeV:mc23_13p6TeV.801173.Py8EG_A14NNPDF23LO_jj_JZ8.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077
 luminosity_fb: 1.0
 background_xsec:
-  801166:
-    tag: JZ1
-    cross_section_pb: 93900000000.0
-    filter_efficiency: 0.0351414
-    k_factor: 1.0
   801167:
     tag: JZ2
     cross_section_pb: 2582600000.0
@@ -71,33 +60,7 @@ background_xsec:
     cross_section_pb: 28528000.0
     filter_efficiency: 0.01190834
     k_factor: 1.0
-  801169:
-    tag: JZ4
-    cross_section_pb: 280140.0
-    filter_efficiency: 0.01374964
-    k_factor: 1.0
-  801170:
-    tag: JZ5
-    cross_section_pb: 5132.7
-    filter_efficiency: 0.01515749
-    k_factor: 1.0
-  801171:
-    tag: JZ6
-    cross_section_pb: 297.65
-    filter_efficiency: 0.01015106
-    k_factor: 1.0
-  801172:
-    tag: JZ7
-    cross_section_pb: 19.413
-    filter_efficiency: 0.01227484
-    k_factor: 1.0
-  801173:
-    tag: JZ8
-    cross_section_pb: 0.79798
-    filter_efficiency: 0.0118064
-    k_factor: 1.0
 num_files_overrides:
-  mc23_13p6TeV:mc23_13p6TeV.801166.Py8EG_A14NNPDF23LO_jj_JZ1.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077: 50
   mc23_13p6TeV:mc23_13p6TeV.801167.Py8EG_A14NNPDF23LO_jj_JZ2.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077: 12
   mc23_13p6TeV:mc23_13p6TeV.801168.Py8EG_A14NNPDF23LO_jj_JZ3.deriv.DAOD_LLP1.e8514_s4159_r15224_p7077: 4
   mc23_13p6TeV:mc23_13p6TeV.537848.MGPy8EG_A14NNPDF23_NNPDF31ME_mH1000_mS275_ct2399.deriv.DAOD_LLP1.e8577_s4369_r17072_p7106: 2
