@@ -55,7 +55,7 @@ By default, fetch reads up to 20,000 events per dataset before the training/vali
 
 Every jet is written regardless of whether it would pass the trigger's GEV/CalRatio cuts - `passes_gev`/`passes_calratio` are kept as columns so those cuts can be applied (or changed) downstream without re-fetching.
 
-Once fetching is done, every run also writes a fetch report by default: it scans every dataset's output parquet in `output_dir` (not just what this run just fetched - so previously-skipped datasets are included too), summarizes each one (event/jet counts, signal/background split, GEV/CalRatio pass counts, sanity-check warnings), and writes a single self-contained HTML report with signal-vs-background histograms - one section per dataset, plus an aggregate section across every dataset found. Writes `pages/fetch_report.html` by default; pass `--report-path`/`-r` for a different location, or `--no-report` to skip it entirely.
+Once fetching is done, every run also writes a fetch report by default: it scans every dataset's output parquet in `output_dir` (not just what this run just fetched - so previously-skipped datasets are included too), summarizes each one (event/jet counts, signal/background split, GEV/CalRatio pass counts, sanity-check warnings), and writes a single self-contained HTML report with signal-vs-background histograms - one section per dataset, plus an aggregate section across every dataset found. Writes `pages/run3_aod_fetch_report.html` by default; pass `--report-path`/`-r` for a different location, or `--no-report` to skip it entirely.
 
 ## `rjbdt fetch clear` - delete fetched output
 
@@ -75,7 +75,7 @@ Trains an XGBoost model to replace the fixed-dR track veto with a jet-level BDT,
 rjbdt train -o models/veto_bdt_xgb.json
 ```
 
-Defaults to the fetch default output directory; pass a path to target a different one. Every run also writes `pages/train_report.html` by default - a self-contained report with the training log and the standard diagnostic plots (eval-metric curve, overtraining check, ROC, feature importance); pass `--no-report` to skip it, or `--report-path` for a different location.
+Defaults to the fetch default output directory; pass a path to target a different one. Every run also writes `pages/run3_aod_train_report.html` by default - a self-contained report with the training log and the standard diagnostic plots (eval-metric curve, overtraining check, ROC, feature importance); pass `--no-report` to skip it, or `--report-path` for a different location.
 
 ## `rjbdt test` - score the veto BDT on held-out data
 
@@ -104,17 +104,28 @@ The results report lists every configured dataset beside the ROC, with delivered
 
 ## `rjbdt pages` - combine the reports into one file
 
-Combines whichever of the three reports above exist (`pages/fetch_report.html`, `pages/train_report.html`, `pages/test_report.html`) into a single self-contained HTML file: one shared header, then each report stacked as its own section with a short "what this page shows" description prepended. Missing reports are skipped. When the default test report is absent, `rjbdt pages` also looks for the legacy `pages/results_report.html`.
-
-```bash
-rjbdt pages
-```
+The page builder groups the available stages under one header. Use `rjbdt pages` for AOD and `rjbdt pages --daod` for DAOD. A build with no matching inputs leaves the existing page unchanged.
 
 The sticky toolbar keeps the dataset picker and log downloads in reach. Each step offers its debug log when recorded, and Training also offers its training log. On GitHub Pages, use **Switch to Run 4** to load the other report in place. Both repositories publish independently. The switch requires both sites to have the updated viewer. Local HTML remains standalone.
 
 The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `scope:name` identifiers, tags and available DSIDs. Expand a sample for event and jet counts, trigger passes, weights, warnings and background normalization. The fetch report also shows each identifier beside its plots. The catalog travels with the fetch HTML. Regenerate older fetch reports with `rjbdt fetch` before combining to include this tab.
 
-The individual reports in `pages/` are gitignored. To publish a snapshot, run `rjbdt pages` and commit `pages/site/index.html`. GitHub Actions runs the offline tests on pull requests and pushes to `main`. After the tests pass on `main`, it deploys `pages/site/` to GitHub Pages. Set the publishing source to **GitHub Actions** under **Settings → Pages**. Use `--fetch-report`, `--train-report`, and `--test-report` for custom input paths or `--output` for a different combined file.
+### AOD and DAOD reports
+
+The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. Until the final DAOD reports are ready, keep the pending DAOD page in place.
+
+| Stage | Default AOD file | File with `--daod` |
+| --- | --- | --- |
+| Fetch | `pages/run3_aod_fetch_report.html` | `pages/run3_daod_fetch_report.html` |
+| Training | `pages/run3_aod_train_report.html` | `pages/run3_daod_train_report.html` |
+| Test | `pages/run3_aod_test_report.html` | `pages/run3_daod_test_report.html` |
+| Pages | `pages/site/aod.html` | `pages/site/daod.html` |
+
+Use the same format flag for each stage. Keep training inputs and model paths separate. An explicit `--report-path` overrides the stage filename. For older unprefixed reports, pass the input paths explicitly to `rjbdt pages` to avoid mixing studies.
+
+Commit the updated file under `pages/site/` and merge its pull request to publish it.
+
+The individual reports in `pages/` are gitignored. GitHub Actions runs the offline tests on pull requests and pushes to `main`. After the tests pass on `main`, it deploys `pages/site/` to GitHub Pages. Set the publishing source to **GitHub Actions** under **Settings → Pages**. Use `--fetch-report`, `--train-report`, and `--test-report` for custom input paths or `--output` for a different combined file.
 
 ## Testing
 

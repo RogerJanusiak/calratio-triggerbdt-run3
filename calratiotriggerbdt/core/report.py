@@ -347,7 +347,7 @@ REPORT_TOOLS_SCRIPT = """
         button.addEventListener('click', () => {
           const link = document.createElement('a');
           link.href = URL.createObjectURL(new Blob([log.textContent], {type: 'text/plain;charset=utf-8'}));
-          link.download = [document.body.dataset.run, stage, debug ? 'debug' : 'training'].filter(Boolean).join('-') + '.log';
+          link.download = [document.body.dataset.run, document.body.dataset.study, stage, debug ? 'debug' : 'training'].filter(Boolean).join('-') + '.log';
           link.click();
           setTimeout(() => URL.revokeObjectURL(link.href), 30000);
         });
