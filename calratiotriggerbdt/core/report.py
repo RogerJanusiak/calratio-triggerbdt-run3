@@ -303,7 +303,100 @@ PLOT_ACTIONS_SCRIPT = """
 """
 
 
+REPORT_TOOLS_SCRIPT = """
+  // Run after the debug log has been appended, including in standalone reports.
+  document.addEventListener('DOMContentLoaded', () => {
+    const nav = document.querySelector('.report-navigation');
+    if (nav) {
+      const resize = () => document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
+      new ResizeObserver(resize).observe(nav);
+      resize();
+    }
+    const pages = document.querySelectorAll('[data-report-page]');
+    for (const page of pages.length ? pages : [document.body]) {
+      if (page.querySelector('.report-tools')) continue;
+      const bar = document.createElement('div');
+      bar.className = 'report-tools';
+      const tools = document.createElement('div');
+      tools.className = 'wrap';
+      bar.append(tools);
+      let select = page.querySelector('#sample-select, #roc-dataset');
+      if (page.id === 'datasets') {
+        const cards = Array.from(page.querySelectorAll('article'));
+        select = document.createElement('select');
+        select.id = 'catalog-select';
+        select.add(new Option('All datasets', 'all'));
+        cards.forEach((card, i) => select.add(new Option(card.querySelector('h2').firstChild.textContent, i)));
+        select.addEventListener('change', () => {
+          cards.forEach((card, i) => { card.hidden = select.value !== 'all' && select.value !== String(i); });
+          window.scrollTo(0, 0);
+        });
+      }
+      if (select) {
+        const label = page.querySelector('label[for="' + select.id + '"]') || document.createElement('label');
+        label.htmlFor = select.id;
+        label.textContent = select.id === 'roc-dataset' ? 'ROC dataset' : 'Dataset';
+        tools.append(label, select);
+        page.querySelector('.picker')?.remove();
+      }
+      const stage = page.id || document.querySelector('.navbar .sub')?.textContent.trim() || 'report';
+      for (const log of page.querySelectorAll('pre.log')) {
+        const debug = !!log.closest('.debug-logs');
+        const button = document.createElement('button');
+        button.textContent = debug ? 'Download debug log' : 'Download training log';
+        button.addEventListener('click', () => {
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(new Blob([log.textContent], {type: 'text/plain;charset=utf-8'}));
+          link.download = [document.body.dataset.run, stage, debug ? 'debug' : 'training'].filter(Boolean).join('-') + '.log';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        });
+        tools.append(button);
+      }
+      if (tools.childElementCount) page.insertBefore(bar, page.querySelector('.hero, main'));
+    }
+  }, {once: true});
+"""
+
+
 _REPORT_EXTRA_STYLE = """
+  :root { --brand: #22629d; --bg: #141a21; --surface: #202832; --surface-alt: #18202a;
+          --muted: #b9c9d9; --line: #364455; --radius: 10px; }
+  .hero { padding: 1.25rem 1.5rem; }
+  .hero h1, main h1 { font-size: clamp(1.35rem, 3vw, 1.8rem); letter-spacing: -.02em; }
+  .meta, code, td, p { overflow-wrap: anywhere; word-break: normal; }
+  code { color: #a9d9ff; user-select: all; }
+  .card p { margin: .5rem 0; }
+  .card h2 { font-size: 1.1rem; }
+  .card summary { cursor: pointer; color: #a9d9ff; padding: .5rem 0; }
+  .card summary:hover { text-decoration: underline; }
+  .plots { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  figure { min-width: 0; }
+  figcaption { font-size: .9rem; overflow-wrap: anywhere; }
+  table { max-width: 48rem; }
+  td { padding: .5rem .25rem; }
+  .report-tools {
+    position: sticky; top: var(--nav-height, 0px); z-index: 90;
+    background: var(--surface-alt); padding: .65rem 1.5rem;
+    border-bottom: 1px solid var(--line); box-shadow: 0 5px 12px #0002;
+  }
+  .report-tools .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .report-tools label { font-weight: 600; font-size: .9rem; }
+  .report-tools select { min-width: 0; flex: 1 1 12rem; background: var(--surface); }
+  .report-tools button, .run-switch {
+    font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer;
+    color: #c4e5ff; background: #193854; border: 1px solid #467399;
+    padding: .48rem .75rem; border-radius: 7px;
+  }
+  .report-tools button:hover, .run-switch:hover { background: #25567f; }
+  @media (max-width: 640px) {
+    main, .hero, .card { padding: .85rem; }
+    .report-tools { padding: .45rem .75rem; }
+    .report-tools .wrap { gap: .35rem; }
+    .report-tools button { font-size: .8rem; padding: .38rem .5rem; }
+    .badge { margin-left: .25rem; }
+  }
+
   pre.log {
     background: var(--surface-alt);
     border: 1px solid var(--line);
@@ -375,7 +468,7 @@ def write_report(report_path: Path, command: str, title: str, summary_rows, figu
 {log_section}
   </div>
 </main>
-<script>{PLOT_ACTIONS_SCRIPT}</script>
+<script>{PLOT_ACTIONS_SCRIPT}{REPORT_TOOLS_SCRIPT}</script>
 </body>
 </html>
 """

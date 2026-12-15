@@ -239,6 +239,11 @@ def test_write_check_report_writes_report_with_dataset_and_aggregate_sections(tm
     write_fixture_dataset(tmp_path, "sig_mH125_mS55_ct5320", signal_rows, is_signal_dataset=True)
     write_fixture_dataset(tmp_path, "bkg_JZ2", background_rows, is_signal_dataset=False)
 
+    sidecar = tmp_path / "bkg_JZ2_n_events.json"
+    meta = json.loads(sidecar.read_text())
+    meta["dataset"] = "scope:full.JZ2.<example>"
+    sidecar.write_text(json.dumps(meta))
+
     report_path = tmp_path / "report.html"
     outcome = write_check_report(tmp_path, report_path, BACKGROUND_XSEC)
 
@@ -258,6 +263,23 @@ def test_write_check_report_writes_report_with_dataset_and_aggregate_sections(tm
     )
     assert "sig_mH125_mS55_ct5320 (signal)" in document
     assert "bkg_JZ2 (background)" in document
+
+    from calratiotriggerbdt.pages.combine import combine_reports
+
+    output = tmp_path / "index.html"
+    assert combine_reports(report_path, None, None, output) == ["fetch", "datasets"]
+    combined = output.read_text()
+    assert 'href="#datasets"' in combined
+    assert '<template id="dataset-catalog">' not in combined
+    fetch, catalog = combined.split('<section id="datasets"')
+    for section in (fetch, catalog):
+        assert "scope:full.JZ2.&lt;example&gt;" in section
+        assert "DSID: 999" in section
+    assert catalog.count("<article") == 2
+    assert "sig_mH125_mS55_ct5320" in catalog
+    assert "Cross section (pb)" in catalog
+    assert "Passes CalRatio" in catalog
+    assert "data:image/png" not in catalog
 
     assert document.count("data:image/png;base64,") == 14 + 1 + 2 * 14
 
