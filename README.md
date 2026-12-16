@@ -21,6 +21,24 @@ Install it editable into your venv:
 pip install -e ".[dev]"
 ```
 
+## CERN GitLab mirror
+
+Run `scripts/sync-cern.sh --check` in a checkout with GitHub as `origin` and the
+Run 3 GitLab project as `cern`. Check the destination with
+`git remote get-url --push cern`. The dry run shows proposed updates. Only a
+real push exercises GitLab's protection rules.
+
+Run `scripts/sync-cern.sh --apply` as an identity allowed to push to protected
+`main` and create protected release tags. A project maintainer can check these
+permissions in the branch and tag rules under **Settings → Repository**.
+Keep protections in place and authorize only the mirror identity.
+
+The script fetches a fresh snapshot of GitHub, fast-forwards CERN `main` and
+pushes numeric `X.Y.Z` tags as a separate atomic group. Local-only tags are
+excluded. Neither operation forces or deletes refs. If either fails, the
+command exits nonzero. Correct the reported permission or ref conflict and
+rerun to finish the sync.
+
 ## Versions and saved logs
 
 The package version is defined in `calratiotriggerbdt/__init__.py`; setuptools uses that same value for package metadata. Each fetch, train and test report records its run version and package version, along with full debug logs, stdout and stderr. Debug capture does not require `-vv`.
@@ -38,6 +56,11 @@ ServiceX sample names include the input format and run version, for example `run
 Release tags must exactly match the package version, for example `1.2.0` (without a `v` prefix). The release workflow checks this match and creates a GitHub release when a matching numeric version tag is pushed. A command's `--version` label does not change the package or release version.
 
 ## `rjbdt fetch` - pull training data from ServiceX
+
+Fetch and test retry ServiceX HTTP 500 errors twice, after one and two seconds.
+When ServiceX reports individual sample failures, only those with HTTP 500
+are retried. A request that fails before returning sample results retries
+the pending batch.
 
 Reads a YAML config listing signal/background datasets, submits them to ServiceX, scores tracks with the track-pileup model, and writes one parquet (plus a `_n_events.json` metadata sidecar) per dataset.
 
