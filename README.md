@@ -23,21 +23,21 @@ pip install -e ".[dev]"
 
 ## CERN GitLab mirror
 
-Run `scripts/sync-cern.sh --check` in a checkout with GitHub as `origin` and the
-Run 3 GitLab project as `cern`. Check the destination with
-`git remote get-url --push cern`. The dry run shows proposed updates. Only a
-real push exercises GitLab's protection rules.
+GitLab pulls branches and tags from GitHub automatically. Under **Settings → Repository → Mirroring repositories**, check the last successful pull and the error message before retrying with **Update now**.
 
-Run `scripts/sync-cern.sh --apply` as an identity allowed to push to protected
-`main` and create protected release tags. A project maintainer can check these
-permissions in the branch and tag rules under **Settings → Repository**.
-Keep protections in place and authorize only the mirror identity.
+A failed pull can leave tags current while branches are stale. If GitLab reports a protected ref error, check the mirror owner's individual permissions in this project.
 
-The script fetches a fresh snapshot of GitHub, fast-forwards CERN `main` and
-pushes numeric `X.Y.Z` tags as a separate atomic group. Local-only tags are
-excluded. Neither operation forces or deletes refs. If either fails, the
-command exits nonzero. Correct the reported permission or ref conflict and
-rerun to finish the sync.
+- Under **Protected tags**, the `*.*.*` rule allows the owner to create release tags. This pattern matches any tag with at least two dots, including nonnumeric names. Keep the default `*` tag restriction in place.
+- Under **Protected branches**, the mirror pulls all branches, so the owner needs **Allowed to push and merge** on the `*` rule. Keep force pushes disabled.
+
+Review both exceptions if the mirror owner changes.
+
+Compare the commit IDs from both remotes after a pull, using a checkout with GitHub as `origin` and the Run 3 GitLab project as `cern`.
+
+```bash
+git ls-remote origin refs/heads/main 'refs/tags/*'
+git ls-remote cern refs/heads/main 'refs/tags/*'
+```
 
 ## Versions and saved logs
 
