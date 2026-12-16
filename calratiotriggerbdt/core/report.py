@@ -320,15 +320,27 @@ REPORT_TOOLS_SCRIPT = """
       const tools = document.createElement('div');
       tools.className = 'wrap';
       bar.append(tools);
-      let select = page.querySelector('#sample-select, #roc-dataset');
+      let select = page.querySelector('#sample-select, #roc-dataset, #train-dataset');
       if (page.id === 'datasets') {
         const cards = Array.from(page.querySelectorAll('article'));
         select = document.createElement('select');
         select.id = 'catalog-select';
-        select.add(new Option('All datasets', 'all'));
+        const jz2 = cards.filter(card => card.querySelector('.badge--background') &&
+          card.querySelector('h2').firstChild.textContent.trim() === 'JZ2');
+        const compare = jz2.length && cards.some(card =>
+          card.querySelector('.badge--background') && !jz2.includes(card));
+        if (compare) select.add(new Option('All datasets without JZ2', 'without-jz2'));
+        select.add(new Option(compare ? 'All datasets with JZ2' : 'All datasets', 'all'));
         cards.forEach((card, i) => select.add(new Option(card.querySelector('h2').firstChild.textContent, i)));
+        function filterCards() {
+          cards.forEach((card, i) => {
+            card.hidden = select.value === 'without-jz2' ? jz2.includes(card) :
+              select.value !== 'all' && select.value !== String(i);
+          });
+        }
+        filterCards();
         select.addEventListener('change', () => {
-          cards.forEach((card, i) => { card.hidden = select.value !== 'all' && select.value !== String(i); });
+          filterCards();
           window.scrollTo(0, 0);
         });
       }

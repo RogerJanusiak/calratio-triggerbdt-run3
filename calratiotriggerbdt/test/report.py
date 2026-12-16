@@ -6,7 +6,7 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 
 from calratiotriggerbdt.core.report import figure_to_data_uri, write_report
-from calratiotriggerbdt.test.utils import colors
+from calratiotriggerbdt.test.utils import WeightedCounter, colors
 from calratiotriggerbdt.core.config import parse_dataset
 
 
@@ -152,20 +152,33 @@ def build_coverage_section(scan: dict) -> tuple[str, str]:
                     f'Requested file counts are unknown for {unknown} dataset(s); '
                     'complete delivery cannot be confirmed.</div>')
     section = (f'<div class="dataset-coverage"><h3>Dataset coverage</h3>{warning}'
-               f'<p>{len(included)} of {len(statuses)} configured datasets included in the aggregate. '
+               f'<p>{len(included)} of {len(statuses)} configured datasets included in the aggregate before filtering. '
                'File counts describe ServiceX delivery before the held-out event selection.</p>'
                '<div style="overflow-x:auto"><table style="max-width:none">'
                '<thead><tr><th scope="col">Dataset</th><th scope="col">Kind</th>'
-               '<th scope="col">Files delivered / requested</th><th scope="col">Aggregate</th>'
+               '<th scope="col">Files delivered / requested</th><th scope="col">Before filtering</th>'
                '<th scope="col">Status / reason</th></tr></thead>'
                f'<tbody>{"".join(rows)}</tbody></table></div></div>')
     return section, label
 
 
-def _roc_counters(view, did, without_jz1):
+def _without_jz2(view):
+    """Sum normalized counters, retaining their squared weights for errors."""
+    background = WeightedCounter(len(view["score_cuts"]))
+    current = WeightedCounter()
+    for did, (signal, base, veto) in view["per_dataset"].items():
+        if not signal and parse_dataset(did, False).tag != "JZ2":
+            background += veto
+            current += base
+    return background, current
+
+
+def _roc_counters(view, did, exclusion):
     signal, background = view["veto_signal"], view["veto_background"]
     current_signal, current_background = view["current_trigger_signal"], view["current_trigger_background"]
-    if without_jz1:
+    if exclusion == "JZ2":
+        background, current_background = _without_jz2(view)
+    elif exclusion == "JZ1":
         background, current_background = view["background_without_jz1"]
     elif did is not None:
         is_signal, current, veto = view["per_dataset"][did]
@@ -212,41 +225,57 @@ def render_report(scan, report_path: Path, *, without_width=None):
     panels = []
     coverage_section, aggregate_label = build_coverage_section(scan)
 
-    def plot(did, stage, without_jz1):
+    def plot(did, stage, exclusion):
         conditional = stage == "After preselection"
         view = scan if conditional else scan["full_trigger"]
-        counters = _roc_counters(view, did, without_jz1)
+        counters = _roc_counters(view, did, exclusion)
         signal, background, current_signal, current_background = counters
         if signal.total_weight <= 0 or background.total_weight <= 0:
             return f"<p>{stage} ROC requires positive signal and background totals.</p>"
         window = 0.001
         if not conditional:
-            selected = _roc_counters(scan, did, without_jz1)[1]
+            selected = _roc_counters(scan, did, exclusion)[1]
             if selected.total_weight > 0:
                 window *= selected.total_weight / background.total_weight
         companion = None
         comparison = ""
         if without_width is not None:
             other = without_width if conditional else without_width["full_trigger"]
-            companion = _roc_counters(other, did, without_jz1)[:2]
+            companion = _roc_counters(other, did, exclusion)[:2]
             comparison = _width_comparison(stage, view["score_cuts"], counters, companion)
         fig = build_roc_figure(signal, background, current_signal, current_background,
                                conditional, title=stage, x_window=window, without_width=companion)
         return comparison + f'<figure><img src="{figure_to_data_uri(fig)}" alt="{stage} ROC"></figure>'
 
-    def add_panel(label, description, did=None, *, available=True, without_jz1=False):
+    def add_panel(label, description, did=None, *, available=True, exclusion=None):
         key = len(options)
         options.append(f'<option value="{key}">{html.escape(label)}</option>')
         images = ""
         if available:
-            images = plot(did, "Full trigger", without_jz1) + plot(did, "After preselection", without_jz1)
+            images = plot(did, "Full trigger", exclusion) + plot(did, "After preselection", exclusion)
+            if compare:
+                rates = []
+                for title, view in (("Full trigger", scan["full_trigger"]), ("After preselection", scan)):
+                    counter = _roc_counters(view, did, exclusion)[3]
+                    if counter.total_weight > 0:
+                        value, error = counter.efficiency()
+                        rates.append(f"{title} {100 * value[0]:.5g}% ± {100 * error[0]:.4g}%")
+                images = "<p>Current trigger background acceptance · " + " · ".join(rates) + "</p>" + images
         hidden = "" if key == 0 else " hidden"
         panels.append(f'<div data-roc-panel="{key}"{hidden}><p>{html.escape(description)}</p>{images}</div>')
 
+    tags = {parse_dataset(did, False).tag for did, (signal, _, _) in scan["per_dataset"].items()
+            if not signal}
+    compare = "JZ2" in tags and len(tags) > 1
+    inclusive_label = aggregate_label
+    if compare:
+        add_panel(aggregate_label.replace("datasets", "datasets without JZ2", 1),
+                  "All contributing signals and all backgrounds except JZ2.", exclusion="JZ2")
+        aggregate_label = aggregate_label.replace("datasets", "datasets with JZ2", 1)
     add_panel(aggregate_label, "Contributing signal and background datasets listed in the coverage table above.")
     if "background_without_jz1" in scan:
-        add_panel(aggregate_label.replace("datasets", "datasets except JZ1", 1),
-                  "All contributing signals, with JZ1 excluded from background acceptance.", without_jz1=True)
+        add_panel(inclusive_label.replace("datasets", "datasets except JZ1", 1),
+                  "All contributing signals, with JZ1 excluded from background acceptance.", exclusion="JZ1")
     for did, status in scan["dataset_status"].items():
         is_signal = did in scan["signal_datasets"]
         kind = "signal" if is_signal else "background"
@@ -276,4 +305,7 @@ def render_report(scan, report_path: Path, *, without_width=None):
                  showDataset();
                })();
                </script></section>""")
-    write_report(report_path, "results", "Veto BDT results report", build_summary_rows(scan), {}, extra_section=section)
+    rows = build_summary_rows(scan)
+    if compare:
+        rows = [(name, value) for name, value in rows if "background acceptance" not in name.lower()]
+    write_report(report_path, "results", "Veto BDT results report", rows, {}, extra_section=section)

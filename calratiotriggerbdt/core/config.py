@@ -212,6 +212,7 @@ class DatasetInfo:
 
 
 JZ_BASE_DSID = 801165
+JZ2_DSID = JZ_BASE_DSID + 2
 
 
 def parse_dataset(dataset: str, is_signal: bool) -> DatasetInfo:

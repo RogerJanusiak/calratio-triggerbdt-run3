@@ -15,6 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402 - backend must be set before this 
 from matplotlib.figure import Figure  # noqa: E402
 
 from rich.progress import Progress
+from calratiotriggerbdt.core.config import JZ2_DSID, jz_index
 from calratiotriggerbdt.core.versioning import version_metadata_html
 
 from calratiotriggerbdt.core.report import SAMPLE_PICKER_SCRIPT, PLOT_ACTIONS_SCRIPT, REPORT_TOOLS_SCRIPT, HTML_STYLE, build_background_pt_figure, figure_to_data_uri  # noqa: E402
@@ -432,16 +433,32 @@ def render_html_report(
         else aggregate_rows
     )
 
-    options = ['    <option value="all">All datasets</option>']
+    options = []
     panels: list[str] = []
+    retained = [(s, rows) for s, rows in zip(dataset_summaries, dataset_rows)
+                if s.is_signal or (s.dsid != JZ2_DSID and jz_index(s.label) != 2)]
+    has_comparison = len(retained) < len(dataset_summaries) and any(
+        not s.is_signal and len(rows) for s, rows in retained
+    )
+
+    def add_aggregate(key, title, summary, rows):
+        figures = render_signal_vs_background_figures(rows, background_xsec, luminosity_fb)
+        pt = render_background_pt_figure(rows, background_xsec, luminosity_fb)
+        if pt is not None:
+            figures["background leading truth jet_pt"] = pt
+        options.append(f'    <option value="{key}">{title}</option>')
+        panels.append(_panel_html(key, title, summary, figures))
 
     with Progress() as progress:
         task = progress.add_task("Plotting all datasets", total=2 + len(dataset_summaries))
-        aggregate_figures = render_signal_vs_background_figures(aggregate_rows, background_xsec, luminosity_fb)
-        background_pt_figure = render_background_pt_figure(aggregate_rows, background_xsec, luminosity_fb)
-        if background_pt_figure is not None:
-            aggregate_figures["background leading truth jet_pt"] = background_pt_figure
-        panels.append(_panel_html("all", "All datasets", aggregate_summary, aggregate_figures))
+        if has_comparison:
+            rows = ak.concatenate([r for _, r in retained if len(r)])
+            meta = {key: sum(getattr(s, key) for s, _ in retained)
+                    for key in ("n_events", "n_jets", "sum_weight_total")}
+            title = "All datasets without JZ2"
+            add_aggregate("without-jz2", title, summarize_dataset(title, rows, meta), rows)
+        add_aggregate("all", "All datasets with JZ2" if has_comparison else "All datasets",
+                      aggregate_summary, aggregate_rows)
 
         progress.advance(task)
         progress.update(task, description="Plotting CalRatio cut region")

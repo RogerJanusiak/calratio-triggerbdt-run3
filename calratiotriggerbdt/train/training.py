@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-from calratiotriggerbdt.core.config import without_width_path
+from calratiotriggerbdt.core.config import JZ2_DSID, without_width_path
 from calratiotriggerbdt.core.processing import FEATURES, LABEL, track_features
 from calratiotriggerbdt.core.weighting import cross_section_weight, sum_of_weights_from_fetch_output, with_sum_of_weights
 
@@ -166,7 +166,8 @@ def train(
         if report_path is not None:
             from .report import render_training_report
 
-            render_training_report(log_buffer.getvalue(), summary_rows, figures, report_path)
+            render_training_report(log_buffer.getvalue(), summary_rows, figures, report_path,
+                                   contexts={label: run[1] for label, run in runs.items()})
             logger.info("Training report written to %s", report_path)
         elif plot_dir is not None:
             import matplotlib.pyplot as plt
@@ -254,6 +255,12 @@ def _run_training(
     for label, (path, features) in variants.items():
         logger.info("Training %s", path)
         model, context = _fit_model(train_df, val_df, features)
+        for split, frame in (("train", train_df), ("val", val_df)):
+            background = ~frame["is_signal"].astype(bool)
+            jz2 = frame["dsid"] == JZ2_DSID
+            context[f"jz2_{split}"] = (background & jz2).to_numpy()
+            if split == "val":
+                context["other_background"] = (background & ~jz2).any()
         runs[label] = (model, context, path)
     for model, _, path in runs.values():
         path.parent.mkdir(parents=True, exist_ok=True)
