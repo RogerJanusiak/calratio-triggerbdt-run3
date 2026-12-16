@@ -11,7 +11,7 @@ The `rjbdt` CLI fetches training data, trains the per-jet veto BDT, scores held-
 | Current trigger and BDT decisions | [calratiotriggerbdt/test/base_emulation.py](calratiotriggerbdt/test/base_emulation.py), [calratiotriggerbdt/test/veto_emulation.py](calratiotriggerbdt/test/veto_emulation.py) |
 | Event counts and JZ normalization | `_score_file` and `_combine_datasets` in [calratiotriggerbdt/test/scan.py](calratiotriggerbdt/test/scan.py), [calratiotriggerbdt/core/weighting.py](calratiotriggerbdt/core/weighting.py) |
 
-The Python package lives in `calratiotriggerbdt/`. The [jet veto model](models/veto_bdt_xgb.json) is the default training output and scoring input. For track scores, the editable checkout reads `../calratio-trackbdt-run3/models/track_pileup_xgb.json` from the sibling repository.
+The Python package lives in `calratiotriggerbdt/`. Training and scoring default to the [AOD model](models/veto_bdt_aod.json). With `--daod`, they use the [DAOD model](models/veto_bdt_daod.json) and its companion trained without jet width. For track scores, the editable checkout reads `../calratio-trackbdt-run3/models/track_pileup_xgb.json` from the sibling repository.
 
 ## Setup
 
@@ -71,15 +71,26 @@ Defaults to the fetch default output directory; pass a path to target a differen
 
 ## `rjbdt train` - train the jet-level veto BDT
 
-Use `--daod` consistently for fetch, train and test when using DAOD. AOD training uses nine features including jet timing. DAOD training adds jet width. Keep the two fetch directories and model files separate. Testing follows the feature names and order saved in the model.
+AOD training uses nine features including jet timing. For DAOD, use a separate fetch directory and the same DAOD dataset configuration throughout.
+
+```bash
+rjbdt fetch --daod -c daod.yaml --output-dir training_data/daod
+rjbdt train --daod -c daod.yaml training_data/daod
+rjbdt test --daod -c daod.yaml --training-dir training_data/daod
+rjbdt pages --daod
+```
+
+Replace `daod.yaml` with your DAOD sample config. Fetch once for training. Both fits use the same events, weights and validation split. The training report pairs each diagnostic for the ten-feature model (`models/veto_bdt_daod.json`) and its nine-feature companion (`models/veto_bdt_daod_without_width.json`). If you set `train --output path/model.json`, use `test --model path/model.json`. Both commands derive `path/model_without_width.json` automatically.
+
+Testing requests the scoring files once and scans them twice, with separate checkpoint subdirectories keyed by model name and content hash. Each ROC overlays both models. For each view, the table gives the best scanned signal efficiency at or below the current trigger’s background acceptance. The two cuts can differ, so check the achieved acceptances. The jet width effect is the efficiency with width minus the efficiency without it, in percentage points. This is a descriptive comparison on the scanned sample.
 
 Trains an XGBoost model to replace the fixed-dR track veto with a jet-level BDT, from `rjbdt fetch`'s parquet output. See [calratiotriggerbdt/train/README.md](calratiotriggerbdt/train/README.md) for full details (features, weighting, train/val split).
 
 ```bash
-rjbdt train -o models/veto_bdt_xgb.json
+rjbdt train -o models/veto_bdt_aod.json
 ```
 
-Defaults to the fetch default output directory; pass a path to target a different one. Every run also writes `pages/run3_aod_train_report.html` by default - a self-contained report with the training log and the standard diagnostic plots (eval-metric curve, overtraining check, ROC, feature importance); pass `--no-report` to skip it, or `--report-path` for a different location.
+Defaults to the fetch default output directory; pass a path to target a different one. AOD training also writes `pages/run3_aod_train_report.html` by default - a self-contained report with the training log and the standard diagnostic plots (eval-metric curve, overtraining check, ROC, feature importance); pass `--no-report` to skip it, or `--report-path` for a different location.
 
 ## `rjbdt test` - score the veto BDT on held-out data
 
@@ -116,7 +127,7 @@ The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `sc
 
 ### AOD and DAOD reports
 
-The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The published 1.2.0 evaluation covers all 4,129 files across 16 datasets. The expected counts came from the UChicago ServiceX results. Four signal files were recovered separately and scored with the same selection. The public page omits raw debug logs because they can contain signed URLs and local paths.
+The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The Run 3 DAOD jet width comparison uses the same 4,125 of 4,129 files across 16 datasets for both models. The previous UChicago ServiceX study supplied the expected counts. This comparison includes both complete background samples but omits the four signal files recovered separately for the previous study. The public page omits raw debug logs because they can contain signed URLs and local paths.
 
 | Stage | Default AOD file | File with `--daod` |
 | --- | --- | --- |

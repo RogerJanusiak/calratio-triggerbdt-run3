@@ -3,7 +3,12 @@ from typing import Optional
 
 import typer
 
-from calratiotriggerbdt.core.config import DEFAULT_OUTPUT_DIR, DEFAULT_VETO_MODEL_PATH, set_logging
+from calratiotriggerbdt.core.config import (
+    DEFAULT_DAOD_MODEL_PATH,
+    DEFAULT_OUTPUT_DIR,
+    DEFAULT_VETO_MODEL_PATH,
+    set_logging,
+)
 from calratiotriggerbdt.core.report_paths import report_path_for
 
 app = typer.Typer()
@@ -16,11 +21,12 @@ def train(
         help="Directory of fetch's output (all *.parquet files are used, "
         "defaults to the fetch default output dir)",
     ),
-    output: Path = typer.Option(
-        DEFAULT_VETO_MODEL_PATH,
+    output: Optional[Path] = typer.Option(
+        None,
         "--output",
         "-o",
-        help="Path to save the trained model (XGBoost JSON format)",
+        help="Path to save the trained model (XGBoost JSON format). "
+        "DAOD also saves a sibling model with _without_width before the extension.",
     ),
     config_file: Optional[Path] = typer.Option(
         None,
@@ -49,7 +55,7 @@ def train(
         help="Write the training report (on by default)",
     ),
     daod: bool = typer.Option(
-        False, "--daod", help="Include offline jet width and use the DAOD training report filename.",
+        False, "--daod", help="Train DAOD models with and without jet width.",
     ),
     gev_cut: bool = typer.Option(
         False,
@@ -79,6 +85,7 @@ def train(
     ),
 ):
     set_logging(verbosity)
+    output = output or (DEFAULT_DAOD_MODEL_PATH if daod else DEFAULT_VETO_MODEL_PATH)
     report_path = report_path or report_path_for("train", daod)
 
     from calratiotriggerbdt.core.debug_logs import record_report_debug_logs

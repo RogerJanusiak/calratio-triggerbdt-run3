@@ -1,6 +1,10 @@
+import logging
+
 import pytest
+from rich.logging import RichHandler
 
 from calratiotriggerbdt.core.config import FetchConfig
+from calratiotriggerbdt.core.debug_logs import capture_debug_logs
 from calratiotriggerbdt.core.query import deliver_all
 
 
@@ -83,3 +87,27 @@ def test_strict_delivery_keeps_exception_and_restores_logging(monkeypatch, capsy
         deliver_all([], FetchConfig(), fail_if_incomplete=True)
     assert capsys.readouterr().err.strip() == "ServiceX: 1 file failed across 1 dataset."
     assert logger.filters == original_filters
+
+
+def test_late_servicex_console_respects_warning_level(monkeypatch, capsys):
+    logger = logging.getLogger("servicex.query_core")
+    root = logging.getLogger()
+    monkeypatch.setattr(root, "handlers", [logging.StreamHandler()])
+    monkeypatch.setattr(root, "level", logging.WARNING)
+    monkeypatch.setattr(logger, "handlers", [])
+
+    def submit(*args, **kwargs):
+        logger.info("ServiceX Transform demo: 123")
+        logger.warning("delivery warning")
+        return {"demo": ["good.root"]}
+
+    monkeypatch.setattr("calratiotriggerbdt.core.query.deliver", submit)
+    with capture_debug_logs() as logs:
+        console = RichHandler()
+        logger.addHandler(console)
+        deliver_all([], FetchConfig())
+        assert console in logger.handlers
+
+    terminal = capsys.readouterr()
+    assert terminal.out + terminal.err == "delivery warning\n"
+    assert "ServiceX Transform demo: 123" in logs.getvalue()

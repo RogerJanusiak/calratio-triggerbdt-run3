@@ -363,6 +363,7 @@ def run_scan(
                 background += veto
                 current += base
             view["background_without_jz1"] = (background, current)
+    scan["heldout_digest"] = split_hash.hexdigest()
     scan["all_events"] = all_events
     scan["file_coverage"] = coverage
     scan["dataset_status"] = status

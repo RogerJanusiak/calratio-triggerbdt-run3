@@ -19,6 +19,19 @@ def test_set_logging_maps_verbosity_to_level():
     assert logging.getLogger().level == logging.DEBUG
 
 
+def test_default_console_filters_verbose_child_logger(capsys):
+    set_logging(0)
+    logger = logging.getLogger("calratiotriggerbdt.test_console")
+    previous = logger.level
+    try:
+        logger.setLevel(logging.INFO)
+        logger.info("report detail")
+        logger.warning("training warning")
+        assert capsys.readouterr().err == "training warning\n"
+    finally:
+        logger.setLevel(previous)
+
+
 def test_train_command_fails_when_input_dir_missing(tmp_path):
     missing = tmp_path / "does_not_exist"
 
@@ -59,7 +72,7 @@ def test_train_command_invokes_training_with_defaults(monkeypatch, tmp_path):
 
     assert result.exit_code == 0
     assert captured["input_dir"] == input_dir
-    assert captured["output_model"] == Path("models/veto_bdt_xgb.json")
+    assert captured["output_model"] == Path("models/veto_bdt_aod.json")
     assert captured["plot_dir"] is None
     assert captured["report_path"] == Path("pages/run3_aod_train_report.html")  # report is on by default
     assert captured["apply_gev_cut"] is False
