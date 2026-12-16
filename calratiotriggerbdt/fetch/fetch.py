@@ -27,7 +27,8 @@ def run_plan(plan, n_total: int, config, model) -> tuple[int, int, int]:
     results = deliver_all(samples, config)
     for item in track(plan, description="Processing datasets"):
         try:
-            count = run_fetch(item.dataset, results[servicex_name(item.name, config.input_format)], item.info, config, str(item.output), model=model)
+            name = servicex_name(item.name, config.input_format, step="fetch")
+            count = run_fetch(item.dataset, results[name], item.info, config, str(item.output), model=model)
             total_jets += count
             n_ok += 1
             print(f"{item.info.tag}: {count:,} jets")

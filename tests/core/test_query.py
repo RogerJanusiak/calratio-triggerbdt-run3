@@ -111,3 +111,46 @@ def test_late_servicex_console_respects_warning_level(monkeypatch, capsys):
     terminal = capsys.readouterr()
     assert terminal.out + terminal.err == "delivery warning\n"
     assert "ServiceX Transform demo: 123" in logs.getvalue()
+
+
+def test_retry_only_http_500_samples(monkeypatch):
+    from servicex.servicex_client import GuardList
+    from calratiotriggerbdt.fetch.query import build_sample
+
+    config = FetchConfig(ignore_cache=True)
+    samples = [build_sample(name, f"mc23:mc23.537840.{name}", False, config)
+               for name in ("ok", "busy", "invalid")]
+    ok, busy, invalid = [s.Name for s in samples]
+    calls, delays = [], []
+    bad = GuardList(RuntimeError("500 files failed"))
+
+    def deliver(spec, progress_bar, fail_if_incomplete):
+        calls.append([s.Name for s in spec.Sample])
+        assert progress_bar == "none" and fail_if_incomplete
+        assert all(s.IgnoreLocalCache for s in spec.Sample)
+        if len(calls) == 1:
+            return {ok: ["one"], invalid: bad, busy: GuardList(RuntimeError(
+                "ServiceX WebAPI Error during transformation submission: 500 - error"
+            ))}
+        return {busy: ["two"]}
+
+    monkeypatch.setattr("calratiotriggerbdt.core.query.deliver", deliver)
+    monkeypatch.setattr("calratiotriggerbdt.core.query.sleep", delays.append)
+    results = deliver_all(samples, config, progress_bar="none", fail_if_incomplete=True)
+    assert calls == [[ok, busy, invalid], [busy]]
+    assert delays == [1]
+    assert results == {ok: ["one"], busy: ["two"], invalid: bad}
+
+
+@pytest.mark.parametrize("status,expected", [(500, [1, 2]), (403, []), (503, [])])
+def test_delivery_retry_limit(monkeypatch, status, expected):
+    delays = []
+
+    def deliver(*args, **kwargs):
+        raise RuntimeError(f"ServiceX WebAPI Error during transformation status retrieval: {status} - error")
+
+    monkeypatch.setattr("calratiotriggerbdt.core.query.deliver", deliver)
+    monkeypatch.setattr("calratiotriggerbdt.core.query.sleep", delays.append)
+    with pytest.raises(RuntimeError, match=str(status)):
+        deliver_all([], FetchConfig())
+    assert delays == expected

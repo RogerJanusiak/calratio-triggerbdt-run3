@@ -209,7 +209,7 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
 
 
 def dataset_name(index: int, tag: str, input_format: str) -> str:
-    return servicex_name(f"{index:04d}_{tag}", input_format)
+    return servicex_name(f"{index:04d}_{tag}", input_format, step="test")
 
 
 def build_samples(config: FetchConfig) -> list[Sample]:
@@ -274,7 +274,11 @@ def background_preselection_efficiencies(config: FetchConfig, scoring_files: dic
                     .Where(lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV)
                     .Where(lambda j: tdt_jet_passed(trigger, j, jet_container)).Count() > 0,
             })
-        sample = Sample(Name=servicex_name(f"preselection_{index}", config.input_format), Dataset=servicex_dataset(dataset, config), Query=query)
+        sample = Sample(
+            Name=servicex_name(str(index), config.input_format, step="preselection"),
+            Dataset=servicex_dataset(dataset, config),
+            Query=query,
+        )
         missing.append((dataset, sample))
 
     if missing:

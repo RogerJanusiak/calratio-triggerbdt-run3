@@ -250,7 +250,7 @@ def test_scan_continues_after_missing_training_metadata(tmp_path):
 
     metadata = tmp_path / f"{sanitize_for_filename(second)}_n_events.json"
     metadata.write_text(json.dumps({"dataset": second, "n_events": 0, "reserved_events": []}))
-    delivered = {f"run3_triggerbdt_AOD_{__version__}_0001_mH1_mS1_ct1": ["unused.root"], f"run3_triggerbdt_AOD_{__version__}_0002_mH1_mS1_ct1": []}
+    delivered = {f"run3_triggerbdt_AOD_{__version__}_test_0001_mH1_mS1_ct1": ["unused.root"], f"run3_triggerbdt_AOD_{__version__}_test_0002_mH1_mS1_ct1": []}
     scan = run_scan(cfg, np.array([0.5]), delivered)
     assert scan["dataset_status"] == {
         first: "Skipped due to missing training metadata",
@@ -274,7 +274,45 @@ def test_on_resume_progress_ticks_once_per_dataset_in_order():
     assert calls == [(1, 3), (2, 3), (3, 3)]
 
 
-def test_on_plan_fires_before_on_dataset_for_a_fully_resumed_dataset(tmp_path):
+@pytest.fixture
+def models(tmp_path, monkeypatch):
+    from calratiotriggerbdt.test import veto_emulation
+
+    paths = {}
+    for kind in ("track", "veto"):
+        paths[kind] = tmp_path / f"{kind}.json"
+        paths[kind].write_bytes(kind.encode())
+        monkeypatch.setattr(veto_emulation, f"{kind}_model_path", paths[kind])
+    return paths
+
+
+@pytest.mark.parametrize("kind", ["track", "veto", "trigger", "split"])
+def test_incompatible_scan_rejected_before_restore(tmp_path, models, kind):
+    from calratiotriggerbdt.test import checkpoint, queries
+
+    config = _stub_config(1)
+    name = queries.dataset_name(1, "mH1_mS1_ct1", config.input_format)
+    delivered = {name: ["f"]}
+    with patch("calratiotriggerbdt.test.scan.heldout_files", return_value=[("f", None)]) as files, \
+         patch("calratiotriggerbdt.test.scan._run_on_process_pool", return_value=[]):
+        run_scan(config, np.array([0.5]), delivered, checkpoint_dir=tmp_path)
+        checkpoint.write(tmp_path, name, config.signal[0], "f", None)
+        if kind in models:
+            models[kind].write_bytes(b"replacement")
+            field = f"{kind}_model_sha256"
+        elif kind == "trigger":
+            config.trigger = None
+            field = "scoring_settings"
+        else:
+            files.return_value = [("f", [1])]
+            field = "heldout_event_ids_v1"
+        with patch.object(checkpoint, "read") as read, \
+             pytest.raises(checkpoint.ManifestMismatch, match=field):
+            run_scan(config, np.array([0.5]), delivered, checkpoint_dir=tmp_path)
+        read.assert_not_called()
+
+
+def test_on_plan_fires_before_on_dataset_for_a_fully_resumed_dataset(tmp_path, models):
     """A dataset resumed in full is finalized (and on_dataset called) with no
     file ever queued - if a caller only creates its progress bars inside
     on_plan, that call has to land first or on_dataset fires into nothing.
@@ -303,7 +341,7 @@ def test_on_plan_fires_before_on_dataset_for_a_fully_resumed_dataset(tmp_path):
     assert order == ["on_plan", "on_dataset"]
 
 
-def test_on_plan_reports_how_many_files_were_resumed(tmp_path):
+def test_on_plan_reports_how_many_files_were_resumed(tmp_path, models):
     cfg = _stub_config(1)
     delivered = {"0001_mH1_mS1_ct1": ["f1", "f2"]}
     fake_result = {
@@ -331,7 +369,7 @@ def test_on_plan_reports_how_many_files_were_resumed(tmp_path):
     assert seen == {"total_files": 1, "total_datasets": 1, "resumed": 1}
 
 
-def test_both_background_denominators_from_inclusive_checkpoints(tmp_path):
+def test_both_background_denominators_from_inclusive_checkpoints(tmp_path, models):
     from calratiotriggerbdt.test import checkpoint
     from calratiotriggerbdt.test.scan import JET_PT_BINS
 
@@ -343,10 +381,13 @@ def test_both_background_denominators_from_inclusive_checkpoints(tmp_path):
             801167: {"cross_section_pb": 1., "filter_efficiency": 1.},
         },
     )
-    delivered = {}
+    delivered = {f"run3_triggerbdt_AOD_{__version__}_test_000{i}_JZ{i}": ["cached.root"]
+                 for i in (1, 2)}
+    with patch("calratiotriggerbdt.test.scan.heldout_files", return_value=[("cached.root", None)]), \
+         patch("calratiotriggerbdt.test.scan._run_on_process_pool", return_value=[]):
+        run_scan(config, np.array([0.5]), delivered, checkpoint_dir=tmp_path)
     for index, dataset in enumerate(datasets, 1):
-        name = f"run3_triggerbdt_AOD_{__version__}_000{index}_JZ{index}"
-        delivered[name] = ["cached.root"]
+        name = f"run3_triggerbdt_AOD_{__version__}_test_000{index}_JZ{index}"
         counter = WeightedCounter()
         counter.add(np.ones(100), [np.arange(100) < (1 if index == 1 else 10)])
         inclusive = 100000 if index == 1 else 1000

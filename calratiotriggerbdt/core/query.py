@@ -2,6 +2,7 @@ import ast
 import logging
 import re
 import sys
+from time import sleep
 from contextlib import contextmanager
 from typing import Tuple, TypeVar
 
@@ -15,8 +16,8 @@ from calratiotriggerbdt.core.config import FetchConfig
 from calratiotriggerbdt.core.versioning import get_run_version
 
 
-def servicex_name(name: str, input_format: str) -> str:
-    return f"run3_triggerbdt_{input_format.upper()}_{get_run_version()}_{name}"
+def servicex_name(name: str, input_format: str, *, step: str) -> str:
+    return f"run3_triggerbdt_{input_format.upper()}_{get_run_version()}_{step}_{name}"
 
 
 def servicex_dataset(dataset: str, config: FetchConfig):
@@ -104,6 +105,29 @@ def _summarize_delivery_failures():
             print("ServiceX: " + ", ".join(parts) + ".", file=sys.stderr)
 
 
+def _is_http_500(error: Exception) -> bool:
+    response = getattr(error, "response", None)
+    if getattr(response, "status_code", None) == 500:
+        return True
+    # The pinned ServiceX adapter converts HTTP failures to RuntimeError.
+    # GuardList wraps that error, preserving its message in a traceback.
+    return bool(re.search(
+        r"ServiceX WebAPI Error during transformation(?: submission| status retrieval)?: 500\b"
+        r"|ServiceX access token request rejected \[500\b"
+        r"|Failed to get datasets: 500\b",
+        str(error),
+    ))
+
+
+def _failed_with_500(files) -> bool:
+    # ServiceX defers per-sample exceptions until the file list is accessed.
+    try:
+        len(files)
+    except Exception as error:
+        return _is_http_500(error)
+    return False
+
+
 def deliver_all(
     samples: list[Sample], config: FetchConfig, *, fail_if_incomplete: bool = False, progress_bar="compact"
 ) -> dict:
@@ -112,11 +136,30 @@ def deliver_all(
         for sample in spec.Sample:
             sample.IgnoreLocalCache = True
 
+    results = {}
     with _summarize_delivery_failures():
-        result = deliver(spec, progress_bar=progress_bar, fail_if_incomplete=fail_if_incomplete)
-    if not result:
-        raise ValueError("No results downloaded from ServiceX!")
-    return result
+        for attempt in range(3):
+            try:
+                batch = deliver(spec, progress_bar=progress_bar, fail_if_incomplete=fail_if_incomplete)
+            except Exception as error:
+                if attempt == 2 or not _is_http_500(error):
+                    raise
+            else:
+                if not batch:
+                    raise ValueError("No results downloaded from ServiceX!")
+                results.update(batch)
+                pending = [sample for sample in spec.Sample
+                           if sample.Name in batch and _failed_with_500(batch[sample.Name])]
+                if not pending or attempt == 2:
+                    # Keep the original deferred exception for the caller on exhaustion.
+                    return results
+                spec = ServiceXSpec(Sample=pending)
+            delay = 2 ** attempt
+            logging.getLogger(__name__).warning(
+                "ServiceX HTTP 500, retrying %d sample(s) in %ds (attempt %d/3)",
+                len(spec.Sample), delay, attempt + 2,
+            )
+            sleep(delay)
 
 
 T = TypeVar("T")
