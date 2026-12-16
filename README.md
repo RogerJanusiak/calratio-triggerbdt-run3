@@ -51,7 +51,7 @@ rjbdt train --version 1.2.0-study1
 rjbdt test --version 1.2.0-study1
 ```
 
-ServiceX sample names include the input format and run version, for example `run3_triggerbdt_AOD_1.2.0-study1_0001_JZ2` or `run3_triggerbdt_DAOD_1.2.0-study1_0001_JZ2`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
+ServiceX sample names include the input format, run version and step. For example, the same dataset uses `run3_triggerbdt_AOD_1.2.0-study1_fetch_0001_JZ2` during fetch and `run3_triggerbdt_AOD_1.2.0-study1_test_0001_JZ2` during scoring. Separate preselection queries use `preselection`. Scoring checkpoints also use the versioned names. Combining reports preserves the version recorded by each step, even when their versions differ. The combined page shows one report at a time with navigation pinned at the top.
 
 Release tags must exactly match the package version, for example `1.2.0` (without a `v` prefix). The release workflow checks this match and creates a GitHub release when a matching numeric version tag is pushed. A command's `--version` label does not change the package or release version.
 
@@ -134,7 +134,7 @@ Work is split one **file** per worker process, so a single large dataset uses th
 
 Each file's contribution is written to `--checkpoint-dir` (default `test_checkpoints_inclusive_all/` for all events and `test_checkpoints_inclusive_limited/` for limited runs) as soon as it is scored, recording which dataset and file it came from. A rerun skips any file already recorded there and restores its saved contribution instead, so an interrupted scan resumes rather than starting over - a full `--all-events` scan is hours long, and analysis-facility pods get recycled mid-run. Resuming reproduces the uninterrupted totals exactly: restored files are folded in before any normalization, because a dataset's weight scaling depends on the sum of weights over all of its files.
 
-If the corresponding default test checkpoint directory is absent, the command reuses the existing `results_checkpoints_inclusive_*` directory. Pass `--no-resume` to rescore everything (still writing checkpoints), or delete the directory. Changing the score cuts or the veto model makes existing checkpoints meaningless, so a manifest of those inputs is verified on resume and a mismatch is refused rather than silently mixed.
+If the corresponding default test checkpoint directory is absent, the command reuses the existing `results_checkpoints_inclusive_*` directory. Before restoring scores, the scan checks the SHA-256 hashes of both the track and veto models, the scoring cuts, input settings and held-out event selection. For older checkpoints or a mismatch, start a fresh scan with an unused directory such as `--checkpoint-dir test_checkpoints_new`. Use `--no-resume` to rescore all files in a compatible directory.
 
 The test command shows progress while checking checkpoints and scoring files. Restored files count toward the total. Interactive runs show active datasets and worker counts, and redirected logs record each completed dataset.
 

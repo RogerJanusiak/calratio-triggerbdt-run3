@@ -1,6 +1,6 @@
 import json
 import os
-from hashlib import sha1
+from hashlib import sha1, sha256
 from pathlib import Path
 from typing import Optional
 
@@ -26,10 +26,15 @@ def path_for(checkpoint_dir: Path, dataset_name: str, file) -> Path:
 
 
 def manifest_for(
-    score_cuts, all_events: bool, veto_model, jet_pt_cut, jet_pt_bins=None, llp_fiducial=None
+    score_cuts, all_events: bool, veto_model, jet_pt_cut, jet_pt_bins=None, llp_fiducial=None,
+    *, track_model, scoring_settings
 ) -> dict:
     manifest = {
-        "inclusive_schema": 2,
+        "inclusive_schema": 3,
+        "track_model": str(track_model),
+        "track_model_sha256": sha256(Path(track_model).read_bytes()).hexdigest(),
+        "veto_model_sha256": sha256(Path(veto_model).read_bytes()).hexdigest(),
+        "scoring_settings": scoring_settings,
         "score_cuts": [float(c) for c in np.asarray(score_cuts)],
         "all_events": bool(all_events),
         "veto_model": str(veto_model),
@@ -50,14 +55,24 @@ def check_manifest(checkpoint_dir: Path, manifest: dict) -> None:
     path = checkpoint_dir / MANIFEST_NAME
 
     if not path.exists():
+        if any(checkpoint_dir.glob("*/*.npz")):
+            raise ManifestMismatch(
+                f"{checkpoint_dir} contains checkpoints without {MANIFEST_NAME}. "
+                "Use a new --checkpoint-dir to rescore from scratch."
+            )
         path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         return
 
-    existing = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        existing = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(existing, dict):
+            raise ValueError("Expected a JSON object")
+    except ValueError as exc:
+        raise ManifestMismatch(f"Invalid {path}. Use a new --checkpoint-dir to rescore.") from exc
     if existing != manifest:
         differing = sorted(
             k for k in set(existing) | set(manifest)
-            if existing.get(k) != manifest.get(k)
+            if k not in existing or k not in manifest or existing[k] != manifest[k]
         )
         raise ManifestMismatch(
             f"{checkpoint_dir} holds results from a scan with different settings "

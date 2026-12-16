@@ -35,6 +35,6 @@ def test_scoring_sample_names_have_run3_triggerbdt_prefix():
     config = FetchConfig(signal=["mc:mc.mH125_mS55_ct5320"], background=["mc:mc.801167.JZ2"])
     samples = queries.build_samples(config)
     assert [sample.Name for sample in samples] == [
-        f"run3_triggerbdt_AOD_{__version__}_0001_mH125_mS55_ct5320",
-        f"run3_triggerbdt_AOD_{__version__}_0002_JZ2",
+        f"run3_triggerbdt_AOD_{__version__}_test_0001_mH125_mS55_ct5320",
+        f"run3_triggerbdt_AOD_{__version__}_test_0002_JZ2",
     ]

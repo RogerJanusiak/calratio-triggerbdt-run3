@@ -86,16 +86,20 @@ def test_write_leaves_no_temp_file_behind(tmp_path):
     assert leftovers == []
 
 
-def _manifest(**over):
+def _manifest(tmp_path, **over):
     base = dict(score_cuts=np.array([0.5, 0.9]), all_events=True,
-                veto_model="veto.json", jet_pt_cut=30)
+                veto_model=tmp_path / "veto.json", track_model=tmp_path / "track.json",
+                scoring_settings={"trigger": "L1_jJ160"}, jet_pt_cut=30)
     base.update(over)
+    for key in ("track_model", "veto_model"):
+        if not base[key].exists():
+            base[key].write_bytes(key.encode())
     return checkpoint.manifest_for(**base)
 
 
 def test_manifest_is_written_on_first_use_then_accepted(tmp_path):
-    checkpoint.check_manifest(tmp_path, _manifest())
-    checkpoint.check_manifest(tmp_path, _manifest())  # must not raise
+    checkpoint.check_manifest(tmp_path, _manifest(tmp_path))
+    checkpoint.check_manifest(tmp_path, _manifest(tmp_path))  # must not raise
 
     assert (tmp_path / checkpoint.MANIFEST_NAME).exists()
 
@@ -103,14 +107,21 @@ def test_manifest_is_written_on_first_use_then_accepted(tmp_path):
 @pytest.mark.parametrize("change", [
     {"score_cuts": np.array([0.1, 0.2])},
     {"all_events": False},
-    {"veto_model": "other.json"},
+    {"scoring_settings": {"trigger": None}},
     {"jet_pt_cut": 40},
 ])
 def test_resuming_with_different_settings_is_refused(tmp_path, change):
-    checkpoint.check_manifest(tmp_path, _manifest())
+    checkpoint.check_manifest(tmp_path, _manifest(tmp_path))
 
     with pytest.raises(checkpoint.ManifestMismatch):
-        checkpoint.check_manifest(tmp_path, _manifest(**change))
+        checkpoint.check_manifest(tmp_path, _manifest(tmp_path, **change))
+
+
+def test_orphaned_scores_cannot_acquire_a_new_manifest(tmp_path):
+    checkpoint.write(tmp_path, "sample", "dataset", "file", None)
+    with pytest.raises(checkpoint.ManifestMismatch, match="--checkpoint-dir"):
+        checkpoint.check_manifest(tmp_path, _manifest(tmp_path))
+    assert not (tmp_path / checkpoint.MANIFEST_NAME).exists()
 
 
 def test_jet_pt_bins_span_beyond_any_plausible_jet():

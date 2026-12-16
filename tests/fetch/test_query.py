@@ -24,7 +24,7 @@ def test_build_sample_sets_name_dataset_and_num_files():
     sample = build_sample("0001_JZ4", dataset, is_signal=False, config=config)
 
     assert isinstance(sample, Sample)
-    assert sample.Name == f"run3_triggerbdt_AOD_{__version__}_0001_JZ4"
+    assert sample.Name == f"run3_triggerbdt_AOD_{__version__}_fetch_0001_JZ4"
     assert sample.Dataset.dataset == dataset
     assert sample.Dataset.num_files == 5
     assert sample.Query is not None
