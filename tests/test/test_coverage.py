@@ -198,3 +198,28 @@ def test_width_roc_draws_both_models_and_current_trigger():
         assert axes.containers[1].lines[0].get_ydata()[0] == 1.0
     finally:
         plt.close(fig)
+
+
+def test_jz2_filter_keeps_other_backgrounds_and_both_width_models(monkeypatch, tmp_path):
+    from copy import deepcopy
+
+    scan, signal, jz2, jz3 = _run_with_delivery(monkeypatch)
+    scan["dataset_status"][jz3] = "Scored"
+    for view in (scan, scan["full_trigger"]):
+        for did, weight in ((jz3, 2.), ("mc.801169.JZ4", 3.)):
+            data = deepcopy(view["per_dataset"][jz2])
+            for counter in data[1:]:
+                counter.scale(weight / counter.total_weight)
+            view["per_dataset"][did] = data
+            view["veto_background"] += data[2]
+            view["current_trigger_background"] += data[1]
+    path = tmp_path / "report.html"
+    with patch.object(report, "build_roc_figure", wraps=report.build_roc_figure) as plot:
+        render_report(scan, path, without_width=deepcopy(scan))
+    for call in plot.call_args_list[:2]:
+        assert call.args[1].total_weight == call.args[3].total_weight == 5
+        assert call.args[1].total_weight_sq == pytest.approx((2**2 + 3**2) / 20)
+        assert call.kwargs["without_width"][1].total_weight == 5
+    assert plot.call_args_list[2].args[1] is scan["full_trigger"]["veto_background"]
+    document = path.read_text()
+    assert document.index("datasets without JZ2") < document.index("datasets with JZ2")

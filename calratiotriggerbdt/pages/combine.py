@@ -75,7 +75,7 @@ PAGES: list[ReportPage] = [
         description=(
             "Validates rjbdt fetch's output: per-dataset event/jet counts, the signal/background "
             "split, GEV and CalRatio trigger pass rates, and any sanity-check warnings, plus an "
-            "aggregate view pooling every dataset fetched so far."
+            "choice of aggregate views when JZ2 and other backgrounds are available."
         ),
     ),
     ReportPage(
@@ -91,7 +91,7 @@ PAGES: list[ReportPage] = [
         key="results",
         title="Results report",
         description=(
-            "Compares the veto BDT and current trigger on held-out events. Select all datasets "
+            "Compares the veto BDT and current trigger on held-out events. Select a combined sample "
             "or a single signal or background dataset to view its event-level ROC."
         ),
     ),

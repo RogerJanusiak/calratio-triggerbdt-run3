@@ -1,10 +1,11 @@
+import html
 from pathlib import Path
 
 import numpy as np
 import xgboost as xgb
 from matplotlib.figure import Figure
 
-from calratiotriggerbdt.core.report import write_report
+from calratiotriggerbdt.core.report import figure_to_data_uri, write_report
 
 SIGNAL_COLOR = "#DD8452"
 BACKGROUND_COLOR = "#4C72B0"
@@ -115,10 +116,66 @@ def build_feature_importance_figure(model: xgb.Booster) -> Figure:
     return fig
 
 
+def _validation_views(contexts, figures):
+    """Compare diagnostics on the same event split and fixed fitted models."""
+    panels = []
+    for key, title in (("without-jz2", "All datasets without JZ2"), ("all", "All datasets with JZ2")):
+        scores, rocs, metrics = [], [], []
+        for label, ctx in contexts.items():
+            prefix = f"{label} — " if label else ""
+            train = ~ctx["jz2_train"] if key != "all" else slice(None)
+            val = ~ctx["jz2_val"] if key != "all" else slice(None)
+            y, pred = ctx["y_val"][val], ctx["val_scores"][val]
+            x, eff, auc = weighted_roc_curve(y, pred, ctx["w_val"][val])
+            metrics.append(f"<p>{html.escape(prefix)}Val ROC AUC {auc:.6g} · "
+                           f"{len(ctx['y_train'][train]):,} train rows · {len(y):,} validation rows</p>")
+            score_name = prefix + "score distribution (overtraining check)"
+            roc_name = prefix + "ROC (val split)"
+            if key == "all":
+                score, roc = figures.pop(score_name), figures.pop(roc_name)
+            else:
+                score = build_score_distribution_figure(
+                    ctx["y_train"][train], ctx["train_scores"][train], y, pred)
+                roc = build_roc_figure(x, eff, auc)
+            for group, name, fig in ((scores, score_name, score), (rocs, roc_name, roc)):
+                caption = html.escape(name)
+                group.append(f'<figure><img src="{figure_to_data_uri(fig)}" alt="{caption}">'
+                             f'<figcaption>{caption}</figcaption></figure>')
+        hidden = " hidden" if key == "all" else ""
+        panels.append(f'<section class="card" data-validation="{key}"{hidden}><h2>{title}</h2>'
+                      + "".join(metrics) + '<div class="plots">' + "".join(scores + rocs) + '</div></section>')
+    return ("""<label for="train-dataset">Dataset </label><select id="train-dataset">
+        <option value="without-jz2">All datasets without JZ2</option>
+        <option value="all">All datasets with JZ2</option></select>
+        <p>The selection changes the score distributions and validation ROC. The fit summary,
+        boosting history, feature importance and training log describe the original fit with JZ2.</p>"""
+        + "".join(panels) + """<script>
+        (() => {
+          const root = document.currentScript.parentElement;
+          const picker = root.querySelector('#train-dataset');
+          const show = () => root.querySelectorAll('[data-validation]').forEach(panel => {
+            panel.hidden = panel.dataset.validation !== picker.value;
+          });
+          picker.addEventListener('change', show);
+          show();
+        })();
+        </script>""")
+
+
 def render_training_report(
     log_text: str,
     summary_rows: list[tuple[str, str]],
     figures: dict[str, Figure],
     report_path: Path,
+    *,
+    contexts=None,
 ) -> None:
-    write_report(report_path, "train", "Training report", summary_rows, figures, log_text=log_text)
+    views = ""
+    if contexts:
+        ctx = next(iter(contexts.values()))
+        if ctx["other_background"] and (ctx["jz2_val"].any() or ctx["jz2_train"].any()):
+            figures = figures.copy()
+            views = _validation_views(contexts, figures)
+            summary_rows = [(k, v) for k, v in summary_rows if "Val ROC AUC" not in k]
+    write_report(report_path, "train", "Training report", summary_rows, figures,
+                 log_text=log_text, extra_section=views)

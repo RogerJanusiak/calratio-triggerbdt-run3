@@ -360,3 +360,24 @@ def test_build_histogram_figure_ignores_nan_entries_in_a_partly_finite_series():
     figure = build_histogram_figure("jet_pt", [("signal", values, np.ones(4), "red")])
 
     assert figure is not None
+
+
+def test_fetch_default_excludes_only_jz2(tmp_path, monkeypatch):
+    from calratiotriggerbdt.fetch import check
+
+    for tag, events in (("signal", 1), ("JZ2", 100), ("JZ4", 2), ("JZ20", 4)):
+        signal = tag == "signal"
+        write_fixture_dataset(tmp_path, tag, make_rows(signal), signal, n_events=events)
+    sizes = []
+    monkeypatch.setattr(check, "render_signal_vs_background_figures",
+                        lambda rows, *_: sizes.append(len(rows)) or {})
+    monkeypatch.setattr(check, "render_background_pt_figure", lambda *_: None)
+    monkeypatch.setattr(check, "render_dataset_vs_background_figures", lambda *_: {})
+    monkeypatch.setattr(check, "render_dataset_figures", lambda *_: {})
+    path = tmp_path / "fetch.html"
+    write_check_report(tmp_path, path, BACKGROUND_XSEC)
+    document = path.read_text()
+    assert document.index("All datasets without JZ2") < document.index("All datasets with JZ2")
+    assert sizes[:2] == [len(make_rows(True)) + i * len(make_rows(False)) for i in (2, 3)]
+    assert "Events</td><td>7</td>" in document.split('id="panel-all"')[0]
+    assert "Events</td><td>107</td>" in document

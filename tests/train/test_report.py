@@ -142,3 +142,22 @@ def test_render_training_report_creates_parent_directory(tmp_path):
     render_training_report("log", [], {"auc curve": fig}, report_path)
 
     assert report_path.exists()
+
+
+def test_filtered_validation_uses_original_scores_and_weights():
+    from calratiotriggerbdt.train import report
+
+    labels = np.array([1, 0, 0])
+    scores = np.array([0.5, 0.8, 0.2])
+    mask = np.array([False, True, False])
+    weights = np.array([1., 3., 1.])
+    context = dict(y_val=labels, y_train=labels, train_scores=scores, val_scores=scores,
+                   w_val=weights, jz2_train=mask, jz2_val=mask)
+    figures = {
+        "score distribution (overtraining check)": build_score_distribution_figure(labels, scores, labels, scores),
+        "ROC (val split)": build_roc_figure(*weighted_roc_curve(labels, scores, weights)),
+    }
+    document = report._validation_views({"": context}, figures)
+    first, second = document.split('data-validation="all" hidden')
+    assert "Val ROC AUC 1 · 2 train rows · 2 validation rows" in first
+    assert "Val ROC AUC 0.25 · 3 train rows · 3 validation rows" in second
