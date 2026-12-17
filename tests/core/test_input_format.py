@@ -126,13 +126,15 @@ def test_daod_rejects_explicit_aod_sample_list():
 
 @pytest.mark.parametrize("fmt", ["aod", "daod"])
 @pytest.mark.parametrize("is_signal", [True, False])
-def test_no_trigger_uses_one_projection_without_trigger_tools(fmt, is_signal):
+def test_only_fetch_allows_no_trigger(fmt, is_signal):
     from calratiotriggerbdt.fetch.query import build_query
     from calratiotriggerbdt.test.queries import get_full_query
 
     cfg = FetchConfig(input_format=fmt, trigger=None)
-    for build in (build_query, get_full_query):
-        selection = build(cfg, is_signal).generate_selection_string()
-        assert selection.count("(call Select ") == 2
-        assert "tdt_jet_passed" not in selection
-        assert "tdt_chain_fired" not in selection
+    selection = build_query(cfg, is_signal).generate_selection_string()
+    assert selection.count("(call Select ") == 2
+    assert "tdt_jet_passed" not in selection
+    assert "tdt_chain_fired" not in selection
+
+    with pytest.raises(ValueError, match="scoring requires a trigger"):
+        get_full_query(cfg, is_signal)
