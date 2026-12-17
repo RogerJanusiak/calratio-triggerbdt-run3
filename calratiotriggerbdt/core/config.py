@@ -29,6 +29,14 @@ class InputContainers:
     primary_vertices: str = "PrimaryVertices"
     truth_jets: Optional[str] = TRUTH_JET_CONTAINER
 
+    @property
+    def truth_jet_source(self) -> str:
+        """Use an empty reco-jet stream when hard-scatter truth jets are unavailable."""
+        return self.truth_jets or self.jets
+
+    @property
+    def truth_jet_pt_floor(self) -> float:
+        return -1.0 if self.truth_jets else 1.0e30
 
 
 INPUT_CONTAINERS: dict[str, InputContainers] = {

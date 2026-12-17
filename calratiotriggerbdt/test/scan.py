@@ -162,7 +162,6 @@ def _score_file(
     jet_pt_sum_w = np.zeros(len(JET_PT_BINS) - 1)
     jet_pt_sum_w_sq = np.zeros(len(JET_PT_BINS) - 1)
     any_rows = False
-    allow_missing_truth = config.containers.truth_jets is None
 
     for rows in selected_batches(file, entries):
         any_rows = True
@@ -203,7 +202,7 @@ def _score_file(
         veto_counter.add(raw_weight, list((best_score[:, None] >= score_cuts[None, :]).T))
 
         if not is_signal:
-            leading_truth_pt = leading_truth_jet_pt(rows, allow_missing=allow_missing_truth)
+            leading_truth_pt = leading_truth_jet_pt(rows)
             finite = np.isfinite(leading_truth_pt)
             clipped = np.clip(leading_truth_pt[finite], JET_PT_BINS[0], JET_PT_BINS[-1])
             event_weight = raw_weight[finite]

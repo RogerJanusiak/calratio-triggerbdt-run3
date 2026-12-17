@@ -7,7 +7,6 @@ from contextlib import contextmanager
 from typing import Tuple, TypeVar
 
 from func_adl import ObjectStream, func_adl_callable
-from func_adl.util_ast import parse_as_ast
 from func_adl_servicex_xaodr25.xAOD.jet_v1 import Jet_v1
 from rich.logging import RichHandler
 from servicex import Sample, ServiceXSpec, deliver
@@ -15,24 +14,6 @@ from servicex import dataset as sx_dataset
 
 from calratiotriggerbdt.core.config import FetchConfig
 from calratiotriggerbdt.core.versioning import get_run_version
-
-
-class _FoldConstantConditionals(ast.NodeTransformer):
-    def visit_IfExp(self, node):
-        # Fold captured Python flags before FuncADL checks the types of both branches.
-        if isinstance(node.test, ast.Constant):
-            return self.visit(node.body if node.test.value else node.orelse)
-        return self.generic_visit(node)
-
-
-def select_fields(projection, events, omitted):
-    """Remove unavailable fields before FuncADL resolves collection and method calls."""
-    selection = parse_as_ast(projection, "select_fields")
-    fields = [(key, value) for key, value in zip(selection.body.keys, selection.body.values)
-              if key.value not in omitted]
-    selection.body.keys = [key for key, _ in fields]
-    selection.body.values = [value for _, value in fields]
-    return events.Select(_FoldConstantConditionals().visit(selection))
 
 
 def servicex_name(name: str, input_format: str, *, step: str) -> str:
@@ -256,3 +237,12 @@ def _tdt_jet_passed_processor(
 
 @func_adl_callable(_tdt_jet_passed_processor)
 def tdt_jet_passed(trigger: str, offline_object: Jet_v1, container: str) -> bool: ...
+
+
+# FuncADL inlines the chosen predicate before it resolves trigger tools.
+def matched_jet(jet, chain, container):
+    return tdt_jet_passed(chain, jet, container)
+
+
+def all_jets(jet, chain, container):
+    return True

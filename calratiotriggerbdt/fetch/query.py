@@ -1,11 +1,23 @@
 import logging
+from typing import Optional
+from dataclasses import dataclass
 
 import xgboost as xgb
+
 from servicex import Sample
 
-from calratiotriggerbdt.core.config import FetchConfig
-from calratiotriggerbdt.core.event_query import build_event_query
-from calratiotriggerbdt.core.query import deliver_all, servicex_dataset, servicex_name
+from func_adl_servicex_xaodr25 import FADLStream, FuncADLQueryPHYS, cpp_float
+from func_adl_servicex_xaodr25.trigger import tdt_chain_fired
+from func_adl_servicex_xaodr25.xAOD.eventinfo_v1 import EventInfo_v1
+from func_adl_servicex_xaodr25.xAOD.jet_v1 import Jet_v1
+from func_adl_servicex_xaodr25.xAOD.trackparticle_v1 import TrackParticle_v1
+from func_adl_servicex_xaodr25.xAOD.truthparticle_v1 import TruthParticle_v1
+from func_adl_servicex_xaodr25.xAOD.vertex_v1 import Vertex_v1
+
+from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, DatasetInfo, FetchConfig
+from calratiotriggerbdt.core.query import (
+    all_jets, deliver_all, matched_jet, servicex_dataset, servicex_name,
+)
 
 
 def load_track_model(model_path) -> xgb.Booster:
@@ -15,8 +27,120 @@ def load_track_model(model_path) -> xgb.Booster:
     return model
 
 
+@dataclass
+class TopLevelEvent:
+    event_info: EventInfo_v1
+    jets: FADLStream[Jet_v1]
+    tracks: FADLStream[TrackParticle_v1]
+    llps: FADLStream[TruthParticle_v1]
+    primary_vertices: FADLStream[Vertex_v1]
+    truth_jets: FADLStream[Jet_v1]
+
+
 def build_query(config: FetchConfig, is_signal: bool):
-    return build_event_query(config, is_signal, scoring=False)
+    c = config.containers
+    trigger = config.active_trigger
+    match_jets = bool(trigger) and config.input_format == "aod"
+    jet_filter = matched_jet if match_jets else all_jets
+    jet_c = c.jets
+    query = FuncADLQueryPHYS()
+    query_preselection = query.Select(
+        lambda e: TopLevelEvent(
+            event_info=e.EventInfo("EventInfo"),
+            jets=e.Jets(jet_c, calibrate=False).Where(lambda j: jet_filter(j, trigger, jet_c)),
+            tracks=e.TrackParticles(c.tracks, calibrate=False),
+            llps=(
+                e.TruthParticles(c.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                )
+            ),
+            primary_vertices=e.Vertices(c.primary_vertices),
+            truth_jets=e.Jets(c.truth_jet_source, calibrate=False).Where(
+                lambda j: j.pt() >= c.truth_jet_pt_floor
+            ),
+        )
+    )
+
+    if match_jets:
+        query_preselection = query_preselection.Where(lambda e: e.jets.Count() > 0)
+    elif trigger:
+        query_preselection = query_preselection.Where(lambda e: tdt_chain_fired(trigger))
+
+    has_width = config.input_format == "daod"
+
+    if is_signal:
+        return query_preselection.Select(
+            lambda e: {
+                "runNumber": e.event_info.runNumber(),
+                "eventNumber": e.event_info.eventNumber(),
+                "mcEventWeight": e.event_info.mcEventWeight(0),
+                "mu": e.event_info.averageInteractionsPerCrossing(),
+                
+                "jet_pt": [j.pt() / 1000.0 for j in e.jets],
+                "jet_eta": [j.eta() for j in e.jets],
+                "jet_phi": [j.phi() for j in e.jets],
+                "jet_timing": [j.getAttribute[cpp_float]("Timing") for j in e.jets],
+                "jet_width": [j.getAttribute[cpp_float]("Width") if has_width else MISSING_JET_WIDTH for j in e.jets],
+                "jet_emf": [j.getAttribute[cpp_float]("EMFrac") for j in e.jets],
+                
+                "truth_jet_pt": [j.pt() / 1000.0 for j in e.truth_jets],
+                
+                "llp_pt": [p.pt() / 1000.0 for p in e.llps],
+                "llp_eta": [p.eta() for p in e.llps],
+                "llp_phi": [p.phi() for p in e.llps],
+                "llp_Lxy": [
+                    p.decayVtx().perp() if p.hasDecayVtx() else 0.0 for p in e.llps
+                ],
+                "llp_Lz": [
+                    p.decayVtx().z() if p.hasDecayVtx() else 0.0 for p in e.llps
+                ],
+                
+                "track_pt": [t.pt() / 1000.0 for t in e.tracks],
+                "track_eta": [t.eta() for t in e.tracks],
+                "track_phi": [t.phi() for t in e.tracks],
+                "track_d0": [t.d0() for t in e.tracks],
+                "track_z0": [t.z0() for t in e.tracks],
+                "track_theta": [t.theta() for t in e.tracks],
+                "track_qOverP": [t.qOverP() for t in e.tracks],
+                "track_vz": [t.vz() for t in e.tracks],
+                "track_pv_z": [
+                    e.primary_vertices.Where(lambda v: v.vertexType() == 1)
+                    .First()
+                    .z()
+                    for t in e.tracks
+                ],
+            }
+        )
+
+    return query_preselection.Select(
+        lambda e: {
+            "runNumber": e.event_info.runNumber(),
+            "eventNumber": e.event_info.eventNumber(),
+            "mcEventWeight": e.event_info.mcEventWeight(0),
+            "mu": e.event_info.averageInteractionsPerCrossing(),
+
+            "jet_pt": [j.pt() / 1000.0 for j in e.jets],
+            "jet_eta": [j.eta() for j in e.jets],
+            "jet_phi": [j.phi() for j in e.jets],
+            "jet_timing": [j.getAttribute[cpp_float]("Timing") for j in e.jets],
+            "jet_width": [j.getAttribute[cpp_float]("Width") if has_width else MISSING_JET_WIDTH for j in e.jets],
+            "jet_emf": [j.getAttribute[cpp_float]("EMFrac") for j in e.jets],
+            "truth_jet_pt": [j.pt() / 1000.0 for j in e.truth_jets],
+
+            "track_pt": [t.pt() / 1000.0 for t in e.tracks],
+            "track_eta": [t.eta() for t in e.tracks],
+            "track_phi": [t.phi() for t in e.tracks],
+            "track_d0": [t.d0() for t in e.tracks],
+            "track_z0": [t.z0() for t in e.tracks],
+            "track_theta": [t.theta() for t in e.tracks],
+            "track_qOverP": [t.qOverP() for t in e.tracks],
+            "track_vz": [t.vz() for t in e.tracks],
+            "track_pv_z": [
+                e.primary_vertices.Where(lambda v: v.vertexType() == 1).First().z()
+                for t in e.tracks
+            ],
+        }
+    )
 
 
 def build_sample(name: str, dataset: str, is_signal: bool, config: FetchConfig) -> Sample:

@@ -40,8 +40,7 @@ def transform_to_training(
         return ak.Array([])
 
     chunk = ak.with_field(chunk, event_offset + np.arange(len(chunk)), "event_idx")
-    truth_pt = leading_truth_jet_pt(chunk, allow_missing=config.containers.truth_jets is None)
-    chunk = ak.with_field(chunk, truth_pt, "leading_truth_jet_pt")
+    chunk = ak.with_field(chunk, leading_truth_jet_pt(chunk), "leading_truth_jet_pt")
 
     jets = build_jets(chunk)
     track_scores = score_tracks(chunk, model)
