@@ -15,7 +15,7 @@ from func_adl_servicex_xaodr25.xAOD.vertex_v1 import Vertex_v1
 
 from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, FetchConfig, parse_dataset
 from calratiotriggerbdt.core.query import (
-    all_jets, deliver_all, matched_jet, servicex_dataset, servicex_name, tdt_jet_passed,
+    deliver_all, servicex_dataset, servicex_name, tdt_jet_passed,
 )
 
 MIN_JET_PT_GEV = 30.0
@@ -33,24 +33,6 @@ class TopLevelEvent:
     passed_l1: bool
 
 
-def _chain_fired(chain):
-    return tdt_chain_fired(chain)
-
-
-def _inclusive(chain):
-    return True
-
-
-def _has_matched_jet(jets, threshold, chain, container):
-    return jets.Where(lambda j: j.pt() / 1000.0 >= threshold).Where(
-        lambda j: tdt_jet_passed(chain, j, container)
-    ).Count() > 0
-
-
-def _keep_tracks(jets, threshold, chain, container):
-    return True
-
-
 def get_full_query(config: FetchConfig, is_signal: bool = False):
     containers = config.containers
 
@@ -59,38 +41,102 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
     match_jets = bool(trigger) and not event_trigger
     jet_c = containers.jets
 
-    # FuncADL inlines these predicates into the event projection.
-    jet_filter = matched_jet if match_jets else all_jets
-    decision = _chain_fired if event_trigger else _inclusive
-    track_filter = _has_matched_jet if match_jets and not is_signal else _keep_tracks
-
     # Keep failed events for the inclusive denominator. The track cone uses
     # all jets above threshold, before any HLT matching.
-    query_preselection = FuncADLQueryPHYS().Select(
-        lambda e: TopLevelEvent(
-            event_info=e.EventInfo("EventInfo"),
-            passed_l1=decision(trigger),
-            jets=e.Jets(jet_c, calibrate=False).Where(
-                lambda j: decision(trigger) and j.pt() / 1000.0 >= MIN_JET_PT_GEV
-            ).Where(lambda j: jet_filter(j, trigger, jet_c)),
-            tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
-                lambda t: decision(trigger)
-                and track_filter(e.Jets(jet_c, calibrate=False), MIN_JET_PT_GEV, trigger, jet_c)
-                and e.Jets(jet_c, calibrate=False).Where(
-                    lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
-                ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
-            ),
-            primary_vertices=e.Vertices(containers.primary_vertices),
-            truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
-                lambda j: decision(trigger) and j.pt() >= containers.truth_jet_pt_floor
-            ),
-            llps=(
-                e.TruthParticles(containers.llps).Where(
-                    lambda t: decision(trigger) and t.absPdgId() == 35
-                )
-            ),
+    query = FuncADLQueryPHYS()
+    if event_trigger:
+        query_preselection = query.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.EventInfo("EventInfo"),
+                passed_l1=tdt_chain_fired(trigger),
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: tdt_chain_fired(trigger) and j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                ),
+                tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
+                    lambda t: tdt_chain_fired(trigger)
+                    and e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
+                ),
+                primary_vertices=e.Vertices(containers.primary_vertices),
+                truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
+                    lambda j: tdt_chain_fired(trigger) and j.pt() >= containers.truth_jet_pt_floor
+                ),
+                llps=e.TruthParticles(containers.llps).Where(
+                    lambda t: tdt_chain_fired(trigger) and t.absPdgId() == 35
+                ),
+            )
         )
-    )
+    elif match_jets and not is_signal:
+        # Background tracks are only needed if at least one jet matched.
+        query_preselection = query.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.EventInfo("EventInfo"),
+                passed_l1=True,
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                ).Where(lambda j: tdt_jet_passed(trigger, j, jet_c)),
+                tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
+                    lambda t: e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: tdt_jet_passed(trigger, j, jet_c)).Count() > 0
+                    and e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
+                ),
+                primary_vertices=e.Vertices(containers.primary_vertices),
+                truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
+                    lambda j: j.pt() >= containers.truth_jet_pt_floor
+                ),
+                llps=e.TruthParticles(containers.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                ),
+            )
+        )
+    elif match_jets:
+        query_preselection = query.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.EventInfo("EventInfo"),
+                passed_l1=True,
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                ).Where(lambda j: tdt_jet_passed(trigger, j, jet_c)),
+                tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
+                    lambda t: e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
+                ),
+                primary_vertices=e.Vertices(containers.primary_vertices),
+                truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
+                    lambda j: j.pt() >= containers.truth_jet_pt_floor
+                ),
+                llps=e.TruthParticles(containers.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                ),
+            )
+        )
+    else:
+        query_preselection = query.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.EventInfo("EventInfo"),
+                passed_l1=True,
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                ),
+                tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
+                    lambda t: e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
+                ),
+                primary_vertices=e.Vertices(containers.primary_vertices),
+                truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
+                    lambda j: j.pt() >= containers.truth_jet_pt_floor
+                ),
+                llps=e.TruthParticles(containers.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                ),
+            )
+        )
 
     has_width = config.input_format == "daod"
 

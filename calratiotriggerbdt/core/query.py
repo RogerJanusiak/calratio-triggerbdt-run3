@@ -237,12 +237,3 @@ def _tdt_jet_passed_processor(
 
 @func_adl_callable(_tdt_jet_passed_processor)
 def tdt_jet_passed(trigger: str, offline_object: Jet_v1, container: str) -> bool: ...
-
-
-# FuncADL inlines the chosen predicate before it resolves trigger tools.
-def matched_jet(jet, chain, container):
-    return tdt_jet_passed(chain, jet, container)
-
-
-def all_jets(jet, chain, container):
-    return True
