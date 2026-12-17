@@ -44,7 +44,10 @@ def test_queries_build_for_both_formats():
                 assert cfg.active_trigger in query
                 assert ("tdt_chain_fired" in query) == (fmt == "daod")
                 assert ("tdt_jet_passed" in query) == (fmt == "aod")
+            assert "(call Where " in fetch  # training preselection discards failing events
+            assert "(call Where " not in score
             assert "passedPreselection" in score
+            assert "0.41" not in fetch and "0.41" in score
 
 
 @pytest.mark.parametrize("is_signal", [True, False])
@@ -54,11 +57,11 @@ def test_daod_scoring_gates_objects_without_dropping_events(is_signal):
     cfg = FetchConfig(input_format="daod")
     selection = get_full_query(cfg, is_signal).generate_selection_string()
     assert "(call Where " not in selection  # no top-level event filter
-    for field, item in (("jets", "j"), ("tracks", "t"), ("truth_jets", "j"), ("llps", "p")):
-        assert (
-            f"(call (attr (attr e '{field}') 'Where') (lambda (list {item}) (attr e 'passed_l1')))"
-            in selection
-        )
+    assert "(attr e 'passed_l1')" in selection
+    for field in ("jets", "tracks", "truth_jets"):
+        assert f"(attr (attr e '{field}') 'Where')" in selection
+    assert ("(attr (attr e 'llps') 'Where')" in selection) == is_signal
+    assert "0.41" in selection  # the track cone stays in the scoring query
     assert "'passedPreselection'" in selection
     assert "'mcEventWeight'" in selection
 
@@ -74,20 +77,20 @@ def test_missing_width_becomes_nan():
     assert np.isnan(ak.to_numpy(ak.flatten(build_jets(chunk).width))[0])
 
 
-def test_daod_reads_the_offline_truth_jet_container():
-    c = FetchConfig(input_format="daod").containers
+@pytest.mark.parametrize("input_format", ["aod", "daod"])
+@pytest.mark.parametrize("is_signal", [True, False])
+def test_queries_only_request_available_and_used_truth(input_format, is_signal):
+    from calratiotriggerbdt.fetch.query import build_query
+    from calratiotriggerbdt.test.queries import get_full_query
 
-    assert c.truth_jets == "AntiKt4TruthJets"
-    assert c.truth_jet_source == "AntiKt4TruthJets"
-    assert c.truth_jet_pt_floor < 0  # every real truth jet is kept
-
-
-def test_aod_has_no_truth_jet_container_so_the_stream_is_always_empty():
-    c = FetchConfig(input_format="aod").containers
-
-    assert c.truth_jets is None
-    assert c.truth_jet_source == c.jets  # nothing new is requested from the file
-    assert c.truth_jet_pt_floor > 1e20  # no jet can pass, so truth_jet_pt is []
+    cfg = FetchConfig(input_format=input_format)
+    for build in (build_query, get_full_query):
+        selection = build(cfg, is_signal).generate_selection_string()
+        assert ("AntiKt4TruthJets" in selection) == (input_format == "daod")
+        assert ("truth_jet_pt" in selection) == (input_format == "daod")
+        assert (cfg.containers.llps in selection) == is_signal
+        assert ("llp_Lxy" in selection) == is_signal
+        assert "llp_Lz" not in selection
 
 
 def test_daod_selects_offline_samples_without_aod_file_lists():

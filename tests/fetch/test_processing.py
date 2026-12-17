@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import awkward as ak
+import numpy as np
 import pytest
 import vector
 import xgboost as xgb
@@ -252,3 +253,11 @@ def test_transform_to_training_handles_unknown_dsid_with_an_unsigned_run_number(
     rows = transform_to_training(chunk, load_tiny_track_model(), make_config(), info, event_offset=0)
 
     assert set(ak.to_list(rows["dsid"])) == {-1}
+
+
+def test_aod_training_accepts_a_query_without_truth_jets():
+    chunk = ak.without_field(make_full_chunk(is_signal=True), "truth_jet_pt")
+    rows = transform_to_training(chunk, load_tiny_track_model(), make_config(), make_dataset_info(is_signal=True))
+
+    assert len(rows) == 2
+    assert np.isnan(ak.to_numpy(rows["leading_truth_jet_pt"])).all()

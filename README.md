@@ -70,7 +70,7 @@ rjbdt fetch -v
 
 `rjbdt fetch` and `rjbdt test` default to AOD and read the HLT jets, HLT tracks, and `TruthParticles`. Pass `--daod` to select the offline DAOD collections, including when the config specifies DAOD.
 
-For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:` in the YAML; null disables it): only events that fired it, and only jets matching an HLT jet from it (dR < 0.01), are kept. HLT jets also have no `Width` attribute, so on AOD `jet_width` is NaN.
+For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:` in the YAML; null disables it): only events that fired it, and only jets matching an HLT jet from it (dR < 0.01), are kept. HLT jets also have no `Width` attribute, so on AOD `jet_width` is NaN. The AOD query omits the unavailable truth-jet collection. Fetch reports its leading truth-jet pT as missing. Updated queries may require a fresh ServiceX delivery.
 
 With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. Fetch skips failed events. Test keeps their event metadata for inclusive efficiency calculations and downloads physics objects only for passing events. All offline jets in passing events remain eligible without HLT matching. Set `trigger: null` to disable the requirement. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
 
@@ -128,7 +128,7 @@ The default config ships with its AOD file lists. Fetch requests two files per s
 
 Running `rjbdt test` uses all held-out events by default. Each dataset selection shows a full-trigger ROC (all held-out events in the denominator) and an after-preselection ROC (events passing the seed, with a fiducial LLP required for signal). Both use the same passing events and show the current trigger.
 
-The scoring query retains generator weights, event IDs and the preselection decision for both classes, including LLP truth for signal failing the seed. Training IDs are excluded before counting either denominator. Each JZ slice is normalized using its inclusive held-out generator weight and expected yield. Its selected yield therefore includes the preselection fraction once. Signal datasets contribute equally in each view. Selected-only checkpoints lack the inclusive signal denominator. Dual-ROC runs use a separate checkpoint directory.
+The scoring query retains generator weights, event IDs and the preselection decision for both classes, including events that fail preselection. Training IDs are excluded before counting either denominator. Each JZ slice is normalized using its inclusive held-out generator weight and expected yield. Its selected yield therefore includes the preselection fraction once. Signal datasets contribute equally in each view. Selected-only checkpoints lack the inclusive signal denominator. Dual-ROC runs use a separate checkpoint directory.
 
 Work is split one **file** per worker process, so a single large dataset uses the whole pool rather than one core, and only one file's events are ever in memory at a time. `--workers` defaults to the CPU quota this process is actually allowed (a cgroup quota on a cluster pod, not the node's core count), since oversubscribing makes every worker slower and multiplies memory.
 

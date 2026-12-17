@@ -57,7 +57,9 @@ def jets_near_llps(chunk, jets, config: FetchConfig, llp_mask=None):
     return ak.fill_none(ak.any(dR_llp < config.llp_jet_delta_r, axis=-1), False)
 
 
-def leading_truth_jet_pt(chunk) -> np.ndarray:
+def leading_truth_jet_pt(chunk, *, allow_missing: bool = False) -> np.ndarray:
+    if allow_missing and "truth_jet_pt" not in chunk.fields:
+        return np.full(len(chunk), np.nan)
     leading = ak.max(chunk["truth_jet_pt"], axis=1)
     return ak.to_numpy(ak.fill_none(leading, np.nan)).astype(np.float64)
 
