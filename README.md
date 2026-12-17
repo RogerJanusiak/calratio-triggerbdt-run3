@@ -70,9 +70,9 @@ rjbdt fetch -v
 
 `rjbdt fetch` and `rjbdt test` default to AOD and read the HLT jets, HLT tracks, and `TruthParticles`. Pass `--daod` to select the offline DAOD collections, including when the config specifies DAOD.
 
-For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:` in the YAML; null disables it): only events that fired it, and only jets matching an HLT jet from it (dR < 0.01), are kept. HLT jets also have no `Width` attribute, so on AOD `jet_width` is NaN.
+For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:` in the YAML; null disables it for fetch only): only events that fired it, and only jets matching an HLT jet from it (dR < 0.01), are kept. HLT jets also have no `Width` attribute, so on AOD `jet_width` is NaN.
 
-With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. Fetch skips failed events. Test keeps their event metadata for inclusive efficiency calculations and downloads physics objects only for passing events. All offline jets in passing events remain eligible without HLT matching. Set `trigger: null` to disable the requirement. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
+With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. Fetch skips failed events. Test keeps their event metadata for inclusive efficiency calculations and downloads physics objects only for passing events. All offline jets in passing events remain eligible without HLT matching. Fetch alone supports `trigger: null`. Test requires a trigger for both input formats. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
 
 Fetch, train and test use `core/samples.yaml` for AOD and `core/samples_daod.yaml` for DAOD. Both lists cover the same 14 signal points and JZ2–JZ3 in the same order. DAOD uses one mc23a (`s4159`) dataset per point. Pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.
 

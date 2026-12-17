@@ -14,7 +14,9 @@ from func_adl_servicex_xaodr25.xAOD.truthparticle_v1 import TruthParticle_v1
 from func_adl_servicex_xaodr25.xAOD.vertex_v1 import Vertex_v1
 
 from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, FetchConfig, parse_dataset
-from calratiotriggerbdt.core.query import deliver_all, servicex_dataset, servicex_name, tdt_jet_passed
+from calratiotriggerbdt.core.query import (
+    deliver_all, servicex_dataset, servicex_name, tdt_jet_passed,
+)
 
 MIN_JET_PT_GEV = 30.0
 TRACK_JET_DR_CUT = 0.41
@@ -33,114 +35,101 @@ class TopLevelEvent:
 
 def get_full_query(config: FetchConfig, is_signal: bool = False):
     containers = config.containers
-    query = FuncADLQueryPHYS()
-    query_preselection = query.Select(
-        lambda e: TopLevelEvent(
-            event_info=e.EventInfo("EventInfo"),
-            passed_l1=True,
-            jets=e.Jets(containers.jets, calibrate=False).Where(
-                lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
-            ),
-            tracks=e.TrackParticles(containers.tracks, calibrate=False),
-            primary_vertices=e.Vertices(containers.primary_vertices),
-            truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
-                lambda j: j.pt() >= containers.truth_jet_pt_floor
-            ),
-            llps=(
-                e.TruthParticles(containers.llps).Where(
-                    lambda t: t.absPdgId() == 35
-                )
-            ),
-        )
-    )
-
-    query_preselection = query_preselection.Select(
-        lambda e: TopLevelEvent(
-            event_info=e.event_info,
-            jets=e.jets,
-            tracks=e.tracks.Where(
-                lambda t: e.jets.Where(
-                    lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT
-                ).Count()
-                > 0
-            ),
-            primary_vertices=e.primary_vertices,
-            truth_jets=e.truth_jets,
-            llps=e.llps,
-            passed_l1=True,
-        )
-    )
 
     trigger = config.active_trigger
-    event_trigger = bool(trigger) and config.input_format == "daod"
-    if event_trigger:
-        # Keep failed events for the inclusive denominator. DAOD has no HLT jet matching.
-        query_preselection = query_preselection.Select(
+    if not trigger:
+        raise ValueError("Run 3 scoring requires a trigger")
+    daod = config.input_format == "daod"
+    jet_c = containers.jets
+
+    # Keep failed events for the inclusive denominator. The track cone uses
+    # all jets above threshold, before any HLT matching.
+    query = FuncADLQueryPHYS()
+    if daod:
+        query_preselection = query.Select(
             lambda e: TopLevelEvent(
-                event_info=e.event_info,
-                jets=e.jets,
-                tracks=e.tracks,
-                primary_vertices=e.primary_vertices,
-                truth_jets=e.truth_jets,
-                llps=e.llps,
+                event_info=e.EventInfo("EventInfo"),
                 passed_l1=tdt_chain_fired(trigger),
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: tdt_chain_fired(trigger) and j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                ),
+                tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
+                    lambda t: tdt_chain_fired(trigger)
+                    and e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
+                ),
+                primary_vertices=e.Vertices(containers.primary_vertices),
+                truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
+                    lambda j: tdt_chain_fired(trigger) and j.pt() >= containers.truth_jet_pt_floor
+                ),
+                llps=e.TruthParticles(containers.llps).Where(
+                    lambda t: tdt_chain_fired(trigger) and t.absPdgId() == 35
+                ),
             )
         )
-        # Preserve event counts and weights, but send no objects for failed events.
-        query_preselection = query_preselection.Select(
+    elif not is_signal:
+        # Background tracks are only needed if at least one jet matched.
+        query_preselection = query.Select(
             lambda e: TopLevelEvent(
-                event_info=e.event_info,
-                jets=e.jets.Where(lambda j: e.passed_l1),
-                tracks=e.tracks.Where(lambda t: e.passed_l1),
-                primary_vertices=e.primary_vertices,
-                truth_jets=e.truth_jets.Where(lambda j: e.passed_l1),
-                llps=e.llps.Where(lambda p: e.passed_l1),
-                passed_l1=e.passed_l1,
-            )
-        )
-    elif trigger:
-        jet_c = containers.jets
-        query_preselection = query_preselection.Select(
-            lambda e: TopLevelEvent(
-                event_info=e.event_info,
-                jets=e.jets.Where(lambda j: tdt_jet_passed(trigger, j, jet_c)),
-                tracks=e.tracks,
-                primary_vertices=e.primary_vertices,
-                truth_jets=e.truth_jets,
-                llps=e.llps,
+                event_info=e.EventInfo("EventInfo"),
                 passed_l1=True,
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                ).Where(lambda j: tdt_jet_passed(trigger, j, jet_c)),
+                tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
+                    lambda t: e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: tdt_jet_passed(trigger, j, jet_c)).Count() > 0
+                    and e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
+                ),
+                primary_vertices=e.Vertices(containers.primary_vertices),
+                truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
+                    lambda j: j.pt() >= containers.truth_jet_pt_floor
+                ),
+                llps=e.TruthParticles(containers.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                ),
             )
         )
-        if not is_signal:
-            query_preselection = query_preselection.Select(
-                lambda e: TopLevelEvent(
-                    event_info=e.event_info,
-                    jets=e.jets,
-                    tracks=e.tracks.Where(lambda t: e.jets.Count() > 0),
-                    primary_vertices=e.primary_vertices,
-                    truth_jets=e.truth_jets.Where(lambda j: e.jets.Count() > 0),
-                    llps=e.llps,
-                    passed_l1=True,
-                )
+    else:  # AOD signal
+        query_preselection = query.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.EventInfo("EventInfo"),
+                passed_l1=True,
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                ).Where(lambda j: tdt_jet_passed(trigger, j, jet_c)),
+                tracks=e.TrackParticles(containers.tracks, calibrate=False).Where(
+                    lambda t: e.Jets(jet_c, calibrate=False).Where(
+                        lambda j: j.pt() / 1000.0 >= MIN_JET_PT_GEV
+                    ).Where(lambda j: j.p4().DeltaR(t.p4(), False) < TRACK_JET_DR_CUT).Count() > 0
+                ),
+                primary_vertices=e.Vertices(containers.primary_vertices),
+                truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
+                    lambda j: j.pt() >= containers.truth_jet_pt_floor
+                ),
+                llps=e.TruthParticles(containers.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                ),
             )
-
-    match_jets = bool(trigger) and not event_trigger
-    has_width = config.input_format == "daod"
-
+        )
     if is_signal:
         return query_preselection.Select(
             lambda e: {
                 "runNumber": e.event_info.runNumber(),
                 "eventNumber": e.event_info.eventNumber(),
                 "mcEventWeight": e.event_info.mcEventWeight(0),
-                "passedPreselection": e.jets.Count() > 0 if match_jets else e.passed_l1,
+                "passedPreselection": e.passed_l1 if daod else e.jets.Count() > 0,
                 "mu": e.event_info.averageInteractionsPerCrossing(),
 
                 "jet_pt": [j.pt() / 1000.0 for j in e.jets],
                 "jet_eta": [j.eta() for j in e.jets],
                 "jet_phi": [j.phi() for j in e.jets],
                 "jet_timing": [j.getAttribute[cpp_float]("Timing") for j in e.jets],
-                "jet_width": [j.getAttribute[cpp_float]("Width") if has_width else MISSING_JET_WIDTH for j in e.jets],
+                "jet_width": [j.getAttribute[cpp_float]("Width") if daod else MISSING_JET_WIDTH for j in e.jets],
                 "jet_emf": [j.getAttribute[cpp_float]("EMFrac") for j in e.jets],
             
                 "truth_jet_pt": [j.pt() / 1000.0 for j in e.truth_jets],
@@ -176,14 +165,14 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
             "runNumber": e.event_info.runNumber(),
             "eventNumber": e.event_info.eventNumber(),
             "mcEventWeight": e.event_info.mcEventWeight(0),
-            "passedPreselection": e.jets.Count() > 0 if match_jets else e.passed_l1,
+            "passedPreselection": e.passed_l1 if daod else e.jets.Count() > 0,
             "mu": e.event_info.averageInteractionsPerCrossing(),
 
             "jet_pt": [j.pt() / 1000.0 for j in e.jets],
             "jet_eta": [j.eta() for j in e.jets],
             "jet_phi": [j.phi() for j in e.jets],
             "jet_timing": [j.getAttribute[cpp_float]("Timing") for j in e.jets],
-            "jet_width": [j.getAttribute[cpp_float]("Width") if has_width else MISSING_JET_WIDTH for j in e.jets],
+            "jet_width": [j.getAttribute[cpp_float]("Width") if daod else MISSING_JET_WIDTH for j in e.jets],
             "jet_emf": [j.getAttribute[cpp_float]("EMFrac") for j in e.jets],
             
             "truth_jet_pt": [j.pt() / 1000.0 for j in e.truth_jets],

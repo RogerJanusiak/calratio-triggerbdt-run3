@@ -15,7 +15,10 @@ from func_adl_servicex_xaodr25.xAOD.truthparticle_v1 import TruthParticle_v1
 from func_adl_servicex_xaodr25.xAOD.vertex_v1 import Vertex_v1
 
 from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, DatasetInfo, FetchConfig
-from calratiotriggerbdt.core.query import deliver_all, servicex_dataset, servicex_name, tdt_jet_passed
+from calratiotriggerbdt.core.query import (
+    deliver_all, servicex_dataset, servicex_name, tdt_jet_passed,
+)
+
 
 def load_track_model(model_path) -> xgb.Booster:
     logging.info(f"Loading track-pileup model from {model_path}")
@@ -36,40 +39,44 @@ class TopLevelEvent:
 
 def build_query(config: FetchConfig, is_signal: bool):
     c = config.containers
-
-    query = FuncADLQueryPHYS()
-    query_preselection = query.Select(
-        lambda e: TopLevelEvent(
-            event_info=e.EventInfo("EventInfo"),
-            jets=e.Jets(c.jets, calibrate=False),
-            tracks=e.TrackParticles(c.tracks, calibrate=False),
-            llps=(
-                e.TruthParticles(c.llps).Where(
-                    lambda t: t.absPdgId() == 35
-                )
-            ),
-            primary_vertices=e.Vertices(c.primary_vertices),
-            truth_jets=e.Jets(c.truth_jet_source, calibrate=False).Where(
-                lambda j: j.pt() >= c.truth_jet_pt_floor
-            ),
-        )
-    )
-
     trigger = config.active_trigger
-    if trigger and config.input_format == "daod":
-        query_preselection = query_preselection.Where(lambda e: tdt_chain_fired(trigger))
-    elif trigger:
-        jet_c = c.jets
-        query_preselection = query_preselection.Select(
+    jet_c = c.jets
+    query = FuncADLQueryPHYS()
+
+    if trigger and config.input_format == "aod":
+        query_preselection = query.Select(
             lambda e: TopLevelEvent(
-                event_info=e.event_info,
-                jets=e.jets.Where(lambda j: tdt_jet_passed(trigger, j, jet_c)),
-                tracks=e.tracks,
-                llps=e.llps,
-                primary_vertices=e.primary_vertices,
-                truth_jets=e.truth_jets,
+                event_info=e.EventInfo("EventInfo"),
+                jets=e.Jets(jet_c, calibrate=False).Where(
+                    lambda j: tdt_jet_passed(trigger, j, jet_c)
+                ),
+                tracks=e.TrackParticles(c.tracks, calibrate=False),
+                llps=e.TruthParticles(c.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                ),
+                primary_vertices=e.Vertices(c.primary_vertices),
+                truth_jets=e.Jets(c.truth_jet_source, calibrate=False).Where(
+                    lambda j: j.pt() >= c.truth_jet_pt_floor
+                ),
             )
         ).Where(lambda e: e.jets.Count() > 0)
+    else:
+        query_preselection = query.Select(
+            lambda e: TopLevelEvent(
+                event_info=e.EventInfo("EventInfo"),
+                jets=e.Jets(jet_c, calibrate=False),
+                tracks=e.TrackParticles(c.tracks, calibrate=False),
+                llps=e.TruthParticles(c.llps).Where(
+                    lambda t: t.absPdgId() == 35
+                ),
+                primary_vertices=e.Vertices(c.primary_vertices),
+                truth_jets=e.Jets(c.truth_jet_source, calibrate=False).Where(
+                    lambda j: j.pt() >= c.truth_jet_pt_floor
+                ),
+            )
+        )
+        if trigger:
+            query_preselection = query_preselection.Where(lambda e: tdt_chain_fired(trigger))
 
     has_width = config.input_format == "daod"
 

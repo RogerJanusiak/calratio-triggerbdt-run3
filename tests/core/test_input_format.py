@@ -41,6 +41,8 @@ def test_queries_build_for_both_formats():
             fetch = build_query(cfg, sig).generate_selection_string()
             score = get_full_query(cfg, sig).generate_selection_string()
             for query in (fetch, score):
+                # One TopLevelEvent projection and one output dictionary.
+                assert query.count("(call Select ") == 2
                 assert cfg.active_trigger in query
                 assert ("tdt_chain_fired" in query) == (fmt == "daod")
                 assert ("tdt_jet_passed" in query) == (fmt == "aod")
@@ -54,11 +56,9 @@ def test_daod_scoring_gates_objects_without_dropping_events(is_signal):
     cfg = FetchConfig(input_format="daod")
     selection = get_full_query(cfg, is_signal).generate_selection_string()
     assert "(call Where " not in selection  # no top-level event filter
-    for field, item in (("jets", "j"), ("tracks", "t"), ("truth_jets", "j"), ("llps", "p")):
-        assert (
-            f"(call (attr (attr e '{field}') 'Where') (lambda (list {item}) (attr e 'passed_l1')))"
-            in selection
-        )
+    # One decision for the event and one gate per object collection.
+    assert selection.count("(call tdt_chain_fired ") == 5
+    assert "DeltaR" in selection and "0.41" in selection
     assert "'passedPreselection'" in selection
     assert "'mcEventWeight'" in selection
 
@@ -122,3 +122,19 @@ def test_daod_rejects_explicit_aod_sample_list():
 
     with pytest.raises(typer.BadParameter, match="AOD dataset"):
         load_study_config(DEFAULT_CONFIG_FILE, True)
+
+
+@pytest.mark.parametrize("fmt", ["aod", "daod"])
+@pytest.mark.parametrize("is_signal", [True, False])
+def test_only_fetch_allows_no_trigger(fmt, is_signal):
+    from calratiotriggerbdt.fetch.query import build_query
+    from calratiotriggerbdt.test.queries import get_full_query
+
+    cfg = FetchConfig(input_format=fmt, trigger=None)
+    selection = build_query(cfg, is_signal).generate_selection_string()
+    assert selection.count("(call Select ") == 2
+    assert "tdt_jet_passed" not in selection
+    assert "tdt_chain_fired" not in selection
+
+    with pytest.raises(ValueError, match="scoring requires a trigger"):
+        get_full_query(cfg, is_signal)
