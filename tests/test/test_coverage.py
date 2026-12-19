@@ -46,10 +46,11 @@ def _scored_result(is_signal):
                 jet_pt_sum_w_sq=np.zeros(len(JET_PT_BINS) - 1))
 
 
-def _run_with_delivery(monkeypatch, *, skip_reason=None):
+def _run_with_delivery(monkeypatch, *, skip_reason=None, all_events=False):
     signal, background, missing = 'mc:mc.mH125_mS55_ct1', 'mc:mc.801167.JZ2', 'mc:mc.801168.JZ3'
     config = FetchConfig(
-        signal=[signal], background=[background, missing], num_files=None,
+        signal=[signal], background=[background, missing], num_files=1,
+        num_files_overrides={background: 4, missing: 2},
         file_lists={signal: ['sig.root'], background: ['bg1.root', 'bg2.root', 'bg3.root', 'bg4.root'],
                     missing: ['missing1.root', 'missing2.root']},
         background_xsec={801167: dict(cross_section_pb=1., filter_efficiency=1.)},
@@ -72,7 +73,12 @@ def _run_with_delivery(monkeypatch, *, skip_reason=None):
 
     monkeypatch.setattr('calratiotriggerbdt.test.scan.heldout_files', heldout)
     monkeypatch.setattr('calratiotriggerbdt.test.scan._run_on_process_pool', score)
-    return run_scan(config, np.array([0.5]), delivered), signal, background, missing
+    return run_scan(config, np.array([0.5]), delivered, all_events=all_events), signal, background, missing
+
+
+def test_full_rucio_coverage_does_not_use_training_file_counts(monkeypatch):
+    scan, signal, background, missing = _run_with_delivery(monkeypatch, all_events=True)
+    assert scan['file_coverage'] == {signal: (1, None), background: (2, None), missing: (0, None)}
 
 
 def test_missing_and_partial_delivery_are_visible_beside_aggregate_roc(monkeypatch, tmp_path):

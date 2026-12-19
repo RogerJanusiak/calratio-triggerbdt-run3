@@ -283,10 +283,7 @@ def run_scan(
             on_resume_progress(i - 1, len(all_datasets))
         info = parse_dataset(dataset, is_signal)
         name = queries.dataset_name(i, info.tag, config.input_format)
-        expected_files = config.file_lists.get(dataset)
-        limit = config.num_files_for(dataset)
-        requested = (len(expected_files[:limit] if limit else expected_files)
-                     if expected_files is not None else config.num_files_for(dataset))
+        requested = queries.scoring_file_limit(config, dataset, all_events)
         delivery = delivered.get(name)
         delivered_files = list(delivery) if delivery is not None and (
             not hasattr(delivery, "valid") or delivery.valid()
