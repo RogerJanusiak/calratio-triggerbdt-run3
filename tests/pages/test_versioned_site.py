@@ -86,3 +86,35 @@ def test_missing_stages_and_legacy_format():
     with pytest.raises(ValueError, match="DAOD"):
         r.release("1.2.0", "daod")
     assert b"MENU" in r.decorate(b"<body>old</body>", b"MENU")
+
+
+def test_direct_reports_discovered_without_tags(repo, monkeypatch):
+    monkeypatch.setattr(r, "commit", lambda tag: pytest.fail("Unexpected tag lookup"))
+    site = repo / "pages/site"
+    for name in ("aod-1.3.3", "daod-1.3.3", "daod-1.10.0", "index-1.0.0", "backup-2.0.0"):
+        (site / f"{name}.html").write_bytes(b"<body>Report</body>")
+    output = repo / "output"
+    r.build(output)
+    main = (output / "daod.html").read_text()
+    assert main.index("1.10.0") < main.index("1.3.3") < main.index("1.0.0")
+    assert main.count(">1.3.3</option>") == 1
+    assert "./versions/1.3.3/daod.html" in main and "2.0.0" not in main
+    assert "versions/1.3.3/aod.html" in (output / "aod-1.3.3.html").read_text()
+    pair = (output / "versions/1.3.3/aod.html").read_text()
+    assert 'href="daod.html"' in pair and "Run details" not in pair
+    assert "../../versions/1.0.0/index.html" in pair
+    assert "daod.html" in (output / "versions/1.10.0/index.html").read_text()
+    assert "Single report" in (output / "versions/1.0.0/index.html").read_text()
+
+
+def test_conflicting_sources_fail(repo):
+    site = repo / "pages/site"
+    (site / "aod-1.3.3.html").write_bytes(REPORT)
+    archive = r.ARCHIVE / "1.3.3"
+    archive.mkdir(parents=True)
+    (archive / "aod.html.gz").touch()
+    with pytest.raises(ValueError, match="Duplicate"):
+        r.discover(site)
+    (site / "index-1.3.3.html").write_bytes(REPORT)
+    with pytest.raises(ValueError, match="Choose either"):
+        r.discover(site)

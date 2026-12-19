@@ -121,7 +121,7 @@ def publish(folder, replace):
     print(f"Commit {target.relative_to(ROOT)} and merge its PR to deploy.")
 
 
-def selector(catalog, current, page):
+def selector(catalog, current, page, has_manifest=False):
     root = "./" if current == "Main" else "../../"
     options = []
     for version, files in catalog.items():
@@ -129,11 +129,11 @@ def selector(catalog, current, page):
         target = page if page in files else "index.html"
         selected = " selected" if version == current else ""
         options.append(f'<option value="{root}{folder}{target}"{selected}>{version}</option>')
-    legacy = " · Legacy AOD" if current != "Main" and release(current, "aod") < (1, 3, 0) else ""
-    details = "" if current == "Main" else f'<a href="{Path(page).stem}.json">Run details</a>'
+    legacy = " · Single report" if page == "index.html" else ""
+    details = "" if not has_manifest else f'<a href="{Path(page).stem}.json">Run details</a>'
     return f"""
 <label style="display:inline-flex;align-items:center;gap:.4rem;font-size:.9rem">
-  Release
+  Version
   <select id="report-release" style="font:inherit;padding:.25rem;border-radius:.3rem"
           onchange="location.assign(this.value + location.search + location.hash)">
     {''.join(options)}
@@ -154,7 +154,7 @@ def decorate(data, control):
     if nav:
         return data[:nav.end()] + control + data[nav.end():]
     # The original 1.0.0 report has no stage toolbar.
-    body = re.search(rb"<body\b[^>]*>", data)
+    body = re.search(rb"<body\b[^>]*>", data, re.I)
     if not body:
         raise ValueError("Missing report body")
     bar = (b'<div style="position:sticky;top:0;z-index:100;background:var(--bg);padding:.6rem 1rem">'
@@ -162,37 +162,69 @@ def decorate(data, control):
     return data[:body.end()] + bar + data[body.end():]
 
 
+def discover(site):
+    """Map each version and destination filename to one unambiguous source."""
+    versions = {}
+
+    def add(tag, page, source):
+        files = versions.setdefault(tag, {})
+        if page in files:
+            raise ValueError(f"Duplicate {tag} {page}: {files[page]} and {source}")
+        if files and ("index.html" in files or page == "index.html"):
+            raise ValueError(f"Choose either index or AOD/DAOD reports for {tag}")
+        files[page] = source
+
+    for path in site.glob("*.html"):
+        match = re.fullmatch(r"(aod|daod|index)-([0-9]+\.[0-9]+\.[0-9]+)\.html", path.name)
+        if match:
+            study, tag = match.groups()
+            add(tag, f"{study}.html", path)
+    for path in ARCHIVE.glob("*/*.html.gz"):
+        add(path.parent.name, path.stem, path)
+
+    catalog = {"Main": {name: site / name for name in ("aod.html", "daod.html")}}
+    for tag in sorted(versions, key=lambda t: release(t, "aod"), reverse=True):
+        catalog[tag] = versions[tag]
+    return catalog
+
+
+def redirect(path, target, tag):
+    path.write_text(
+        f'<!doctype html><script>location.replace("{target}"+location.search+location.hash)</script>'
+        f'<a href="{target}">Open {tag}</a>')
+
+
 def build(output):
+    site = ROOT / "pages/site"
+    catalog = discover(site)
     output.mkdir(parents=True, exist_ok=False)
-    catalog = {"Main": {"aod.html", "daod.html"}}
-    tags = [p.name for p in ARCHIVE.glob("*") if p.is_dir()]
-    for tag in sorted(tags, key=lambda t: release(t, "aod"), reverse=True):
-        files = {p.stem for p in (ARCHIVE / tag).glob("*.html.gz")}
-        if files:
-            catalog[tag] = files
-    shutil.copyfile(ROOT / "pages/site/index.html", output / "index.html")
+    shutil.copyfile(site / "index.html", output / "index.html")
     for tag, files in catalog.items():
         directory = output if tag == "Main" else output / "versions" / tag
         directory.mkdir(parents=True, exist_ok=True)
-        for page in files:
+        for page, source in files.items():
             study = Path(page).stem
-            if tag == "Main":
-                data = (ROOT / "pages/site" / page).read_bytes()
-            else:
-                manifest = ARCHIVE / tag / f"{study}.json"
-                data = gzip.decompress((ARCHIVE / tag / f"{page}.gz").read_bytes())
+            archived = source.suffix == ".gz"
+            if archived:
+                manifest = source.parent / f"{study}.json"
+                data = gzip.decompress(source.read_bytes())
                 verify(json.loads(manifest.read_text()), data, tag, study)
                 shutil.copyfile(manifest, directory / manifest.name)
+            else:
+                data = source.read_bytes()
+                if tag != "Main":
+                    redirect(output / source.name, f"versions/{tag}/{page}", tag)
+            control = selector(catalog, tag, page, archived)
             if len(files) == 1:
                 # Keep the element for the original study-link hash handler.
                 data = data.replace(b' data-study-link>', b' data-study-link style="display:none">')
-            control = selector(catalog, tag, page)
+            elif b" data-study-link" not in data:
+                other = "daod" if study == "aod" else "aod"
+                control += f'<a href="{other}.html">{other.upper()}</a>'.encode()
             (directory / page).write_bytes(decorate(data, control))
-        if tag != "Main":
+        if tag != "Main" and "index.html" not in files:
             default = "aod.html" if "aod.html" in files else "daod.html"
-            (directory / "index.html").write_text(
-                f'<!doctype html><script>location.replace("{default}"+location.search+location.hash)</script>'
-                f'<a href="{default}">Open {tag}</a>')
+            redirect(directory / "index.html", default, tag)
 
 
 def main():

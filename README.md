@@ -161,6 +161,29 @@ The site root redirects to `aod.html` and preserves the selected tab. Use the AO
 
 Use the same format flag for each stage. Keep training inputs and model paths separate. An explicit `--report-path` overrides the stage filename. For older unprefixed reports, pass the input paths explicitly to `rjbdt pages` to avoid mixing studies.
 
+### Add reports to the Version menu
+
+Commit self-contained reports under `pages/site/`. The Pages build discovers
+numeric versions automatically and sorts them newest first. No Git tag, manifest
+or rerun command is required for these files.
+
+| Filename | What appears in the menu |
+| --- | --- |
+| `aod-1.3.3.html` | 1.3.3 with AOD |
+| `daod-1.3.3.html` | DAOD under the same 1.3.3 entry |
+| `index-1.0.0.html` | 1.0.0 with one standalone report |
+
+Use a combined report containing the actual HTML, not the small redirect from
+the current `index.html`. Choose a single report or format-specific files for
+each version. Duplicate formats across direct files and compressed reruns fail
+the build. Direct files bypass rerun verification, so check coverage and logs
+before committing. The unversioned files remain **Main**.
+
+Run `python3 pages/releases.py build ../preview-site` with a new output directory,
+then `python3 -m http.server --bind 127.0.0.1 --directory ../preview-site`.
+Open http://127.0.0.1:8000/ to check the menu. Merging to main deploys it.
+Both the original filename and `versions/1.3.3/` work as links.
+
 ### Rerun and publish a release
 
 Use Python 3.11 on Linux or macOS with Git tags available (`git fetch origin --tags`),
@@ -211,8 +234,8 @@ gh pr create --base main --fill
 ```
 
 Merging deploys the reviewed runs under `versions/1.3.3/`. **Main** remains
-the current site. Only explicit reruns appear as numbered releases. A release
-with one published format opens that format. The builder verifies the tag commit,
+the current site. Direct files and published reruns share the Version menu. A release
+with one published format opens that format. For compressed reruns the builder verifies the tag commit,
 HTML digest and three stage sections again before deployment.
 
 ### Update Main
