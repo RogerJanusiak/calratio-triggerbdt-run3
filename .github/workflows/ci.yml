@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -20,6 +22,12 @@ jobs:
           cache-dependency-path: pyproject.toml
       - run: python -m pip install -e '.[dev]'
       - run: python -m pytest -q -m "not servicex"
+      - name: Build current reports and reviewed reruns
+        run: python3 pages/releases.py build "${{ runner.temp }}/site"
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          path: ${{ runner.temp }}/site
 
   pages:
     if: github.event_name == 'push'
@@ -36,11 +44,6 @@ jobs:
       group: github-pages
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v6
-      - run: test -s pages/site/index.html && test -s pages/site/aod.html && test -s pages/site/daod.html
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: pages/site
       - name: Deploy report
         id: deployment
         uses: actions/deploy-pages@v4

@@ -161,9 +161,65 @@ The site root redirects to `aod.html` and preserves the selected tab. Use the AO
 
 Use the same format flag for each stage. Keep training inputs and model paths separate. An explicit `--report-path` overrides the stage filename. For older unprefixed reports, pass the input paths explicitly to `rjbdt pages` to avoid mixing studies.
 
+### Rerun and publish a release
+
+Use Python 3.11 on Linux or macOS with Git tags available (`git fetch origin --tags`),
+your usual ServiceX access and a sibling `calratio-trackbdt-run3` checkout. Run from
+the repository root. Keep the job directory outside the repository and private.
+Each invocation needs a **new** directory. Start with a dry run to check the tag and commands.
+
+```bash
+python3 pages/releases.py run 1.0.0 ../study-100 --dry-run
+python3 pages/releases.py run 1.0.0 ../study-100
+python3 pages/releases.py run 1.3.3 ../study-133-aod
+python3 pages/releases.py run 1.3.3 ../study-133-daod --study daod
+```
+
+Run only the studies you want. Each real run installs the tagged package in a new
+virtual environment, fetches its configured training sample, trains new veto models,
+scores all held-out events and builds HTML. No tagged HTML, veto models, training
+data or local checkpoints are imported. ServiceX may reuse cached inputs. The
+tag determines the source and sample definitions. Dependencies resolve at install
+time and the external track model comes from the sibling checkout unless you pass
+`--track-model PATH`. The runner records its SHA-256 alongside the tag commit,
+report digest and completion time in `run.json`. Use the same model across studies
+or supply the appropriate historical one. Local `servicex.yaml` is linked if present.
+
+Tags 1.0.0 through 1.2.0 use the original single AOD workflow. From 1.3.0,
+run AOD and DAOD independently. **Review** `source/combined.html` in the job
+directory before publishing. Check sample counts, delivery warnings, test coverage
+and embedded logs for sensitive information. Three stages do not guarantee full
+file delivery. Older reports may lack coverage counts, so check ServiceX as well.
+
+```bash
+git switch -c reports/1.3.3
+python3 pages/releases.py publish ../study-133-aod
+python3 pages/releases.py publish ../study-133-daod
+python3 pages/releases.py build ../preview-133
+python3 -m http.server --bind 127.0.0.1 --directory ../preview-133
+```
+
+Preview at http://127.0.0.1:8000/ and stop the server with Ctrl+C.
+`publish` prepares compressed HTML and metadata locally. Use `--replace` only
+to supersede a previously published study. Commit just the reviewed files.
+
+```bash
+git add pages/reruns/1.3.3
+git commit -m "Publish reviewed Run 3 reruns for 1.3.3"
+git push -u origin HEAD
+gh pr create --base main --fill
+```
+
+Merging deploys the reviewed runs under `versions/1.3.3/`. **Main** remains
+the current site. Only explicit reruns appear as numbered releases. A release
+with one published format opens that format. The builder verifies the tag commit,
+HTML digest and three stage sections again before deployment.
+
+### Update Main
+
 Commit the updated file under `pages/site/` and merge its pull request to publish it.
 
-The individual reports in `pages/` are gitignored. GitHub Actions runs the offline tests on pull requests and pushes to `main`. After the tests pass on `main`, it deploys `pages/site/` to GitHub Pages. Set the publishing source to **GitHub Actions** under **Settings → Pages**. Use `--fetch-report`, `--train-report`, and `--test-report` for custom input paths or `--output` for a different combined file.
+The individual reports in `pages/` are gitignored. GitHub Actions runs the offline tests on pull requests and pushes to `main`. After the tests pass on `main`, it deploys the current site and reviewed reruns to GitHub Pages. Set the publishing source to **GitHub Actions** under **Settings → Pages**. Use `--fetch-report`, `--train-report`, and `--test-report` for custom input paths or `--output` for a different combined file.
 
 ## Testing
 
