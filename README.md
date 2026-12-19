@@ -41,7 +41,7 @@ git ls-remote cern refs/heads/main 'refs/tags/*'
 
 ## Versions and saved logs
 
-The package version is defined in `calratiotriggerbdt/__init__.py`; setuptools uses that same value for package metadata. Each fetch, train and test report records its run version and package version, along with full debug logs, stdout and stderr. Debug capture does not require `-vv`.
+The package version is defined in `calratiotriggerbdt/__init__.py`; setuptools uses that same value for package metadata. Each fetch, train and test report records its run version and package version. Reports omit debug logs and raw console output. Use `-vv` for verbose terminal output.
 
 The run version defaults to the package version. Override it independently for a command:
 

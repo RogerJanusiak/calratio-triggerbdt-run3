@@ -88,10 +88,9 @@ def train(
     output = output or (DEFAULT_DAOD_MODEL_PATH if daod else DEFAULT_VETO_MODEL_PATH)
     report_path = report_path or report_path_for("train", daod)
 
-    from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
     from calratiotriggerbdt.core.versioning import using_run_version
 
-    with using_run_version(version), record_report_debug_logs(report_path if report else None):
+    with using_run_version(version):
         from calratiotriggerbdt.core.config import load_study_config
 
         from .training import train as run_train

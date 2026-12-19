@@ -70,7 +70,9 @@ def test_report_filename_by_stage_and_format(stage, study, tmp_path, monkeypatch
     args = [stage, "--daod"] if study == "daod" else [stage]
     if stage == "train":
         args.append(str(tmp_path))
-    # Stop at the log context before any data access or model training.
-    with patch("calratiotriggerbdt.core.debug_logs.record_report_debug_logs", side_effect=RuntimeError) as logs:
+    from calratiotriggerbdt.core.report_paths import report_path_for
+
+    with patch(f"calratiotriggerbdt.{stage}.{stage}.report_path_for", side_effect=RuntimeError) as resolve:
         runner.invoke(app, args)
-    logs.assert_called_once_with(Path(f"pages/run3_{study}_{stage}_report.html"))
+    resolve.assert_called_once_with(stage, study == "daod")
+    assert report_path_for(stage, study == "daod") == Path(f"pages/run3_{study}_{stage}_report.html")

@@ -64,6 +64,8 @@ def _inject_blurb(document: str, description: str) -> str:
 
 def _extract_section(document: str) -> str:
     body = document.split("<body>", 1)[1].split("</body>", 1)[0]
+    # Older stage reports append raw console output in a separate main block.
+    body = body.partition('<main><div class="wrap"><section class="card debug-logs">')[0]
     navbar_start = body.find('<div class="navbar">')
     if navbar_start != -1:
         navbar_end = body.find("</div>", navbar_start) + len("</div>")

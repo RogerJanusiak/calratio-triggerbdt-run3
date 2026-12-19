@@ -88,10 +88,9 @@ def fetch(
     set_logging(verbosity)
     report_path = report_path or report_path_for("fetch", daod)
 
-    from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
     from calratiotriggerbdt.core.versioning import using_run_version
 
-    with using_run_version(version), record_report_debug_logs(report_path if report else None):
+    with using_run_version(version):
         from calratiotriggerbdt.core.config import (
             build_fetch_plan,
             load_study_config,

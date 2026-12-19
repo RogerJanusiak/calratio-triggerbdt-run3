@@ -304,7 +304,6 @@ PLOT_ACTIONS_SCRIPT = """
 
 
 REPORT_TOOLS_SCRIPT = """
-  // Run after the debug log has been appended, including in standalone reports.
   document.addEventListener('DOMContentLoaded', () => {
     const nav = document.querySelector('.report-navigation');
     if (nav) {
@@ -353,13 +352,12 @@ REPORT_TOOLS_SCRIPT = """
       }
       const stage = page.id || document.querySelector('.navbar .sub')?.textContent.trim() || 'report';
       for (const log of page.querySelectorAll('pre.log')) {
-        const debug = !!log.closest('.debug-logs');
         const button = document.createElement('button');
-        button.textContent = debug ? 'Download debug log' : 'Download training log';
+        button.textContent = 'Download training log';
         button.addEventListener('click', () => {
           const link = document.createElement('a');
           link.href = URL.createObjectURL(new Blob([log.textContent], {type: 'text/plain;charset=utf-8'}));
-          link.download = [document.body.dataset.run, document.body.dataset.study, stage, debug ? 'debug' : 'training'].filter(Boolean).join('-') + '.log';
+          link.download = [document.body.dataset.run, document.body.dataset.study, stage, 'training'].filter(Boolean).join('-') + '.log';
           link.click();
           setTimeout(() => URL.revokeObjectURL(link.href), 30000);
         });

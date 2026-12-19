@@ -5,7 +5,7 @@ import pytest
 from typer.testing import CliRunner
 
 from calratiotriggerbdt.core.config import FetchConfig
-from calratiotriggerbdt.core.debug_logs import capture_debug_logs, record_report_debug_logs
+from calratiotriggerbdt.core.debug_logs import capture_debug_logs
 from calratiotriggerbdt.core.report import write_report
 
 
@@ -41,17 +41,9 @@ def test_debug_capture_keeps_terminal_verbosity_and_restores_logging(capsys):
         logger.setLevel(previous_level)
 
 
-def test_unchanged_report_is_not_relabelled_with_logs_from_failed_run(tmp_path):
-    path = tmp_path / 'report.html'
-    path.write_text('previous report')
-    with pytest.raises(ValueError), record_report_debug_logs(path):
-        raise ValueError('failed before writing a report')
-    assert path.read_text() == 'previous report'
-
-
 @pytest.mark.parametrize('version', [None, '2.3.4-study'])
 @pytest.mark.parametrize('command', ['fetch', 'train', 'test'])
-def test_each_command_embeds_full_debug_and_console_logs(monkeypatch, tmp_path, command, version):
+def test_each_command_omits_debug_and_console_logs(monkeypatch, tmp_path, command, version):
     from calratiotriggerbdt.cli import app
 
     monkeypatch.chdir(tmp_path)
@@ -92,11 +84,10 @@ def test_each_command_embeds_full_debug_and_console_logs(monkeypatch, tmp_path, 
     from calratiotriggerbdt import __version__
     assert f'data-run-version="{version or __version__}"' in document
     assert f'data-package-version="{__version__}"' in document
-    assert f'Run version: {version or __version__}; Package version: {__version__}' in document
-    assert document.count('<h2>Full debug logs</h2>') == 1
+    assert 'Full debug logs' not in document
     for text in ['private debug detail &lt;tag&gt;', 'run stdout', 'run stderr',
                  'after report generation', 'Run started:', 'Run finished:']:
-        assert text in document
+        assert text not in document
     assert 'private debug detail' not in result.output
 
 

@@ -49,24 +49,25 @@ def test_release_tag_must_match_actual_package_even_during_override():
                 validate_release_tag(tag)
 
 
-def test_combining_preserves_each_steps_version_and_debug_logs(tmp_path):
-    from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
+def test_combining_preserves_versions_and_removes_legacy_debug_logs(tmp_path):
     from calratiotriggerbdt.pages.combine import combine_reports
 
     paths = []
     for command, version in [('fetch', '1.0.0'), ('train', '2.0.0'), ('test', '3.0.0')]:
         path = tmp_path / f'{command}.html'
-        with using_run_version(version), record_report_debug_logs(path):
-            print(f'{command} debug output')
+        with using_run_version(version):
             write_report(path, command, command, [], {})
+        legacy = ('<main><div class="wrap"><section class="card debug-logs">'
+                  f'<h2>Full debug logs</h2><pre>{command} debug output</pre></section></div></main>')
+        path.write_text(path.read_text().replace('</body>', legacy + '</body>'))
         paths.append(path)
     output = tmp_path / 'combined.html'
     combine_reports(*paths, output)
     document = output.read_text()
     for command, version in [('fetch', '1.0.0'), ('train', '2.0.0'), ('test', '3.0.0')]:
         assert f'data-run-version="{version}"' in document
-        assert f'{command} debug output' in document
-    assert document.count('<h2>Full debug logs</h2>') == 3
+        assert f'{command} debug output' not in document
+    assert 'Full debug logs' not in document
     assert '<nav class="report-navigation"' in document
     assert '<section id="fetch" data-report-page>' in document
     assert '<section id="train" data-report-page hidden>' in document
