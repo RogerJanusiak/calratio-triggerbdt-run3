@@ -162,6 +162,13 @@ The site root redirects to `aod.html` and preserves the selected tab. Use the AO
 Use the same format flag for each stage. Keep training inputs and model paths separate. An explicit `--report-path` overrides the stage filename. For older unprefixed reports, pass the input paths explicitly to `rjbdt pages` to avoid mixing studies.
 
 Commit the updated file under `pages/site/` and merge its pull request to publish it.
+The Pages deployment adds a **Version** dropdown to the deployed copies.
+The unversioned reports remain **Main**. Add self-contained reports named
+`aod-1.3.3.html` and/or `daod-1.3.3.html` for a version with separate formats,
+or `index-1.0.0.html` for a standalone report. Use numeric `X.Y.Z` versions
+and one naming scheme per version. The menu keeps the selected format when
+available. To preview, run `python3 pages/build_site.py ../preview-site`
+with a new output directory and open its `index.html`.
 
 The individual reports in `pages/` are gitignored. GitHub Actions runs the offline tests on pull requests and pushes to `main`. After the tests pass on `main`, it deploys `pages/site/` to GitHub Pages. Set the publishing source to **GitHub Actions** under **Settings → Pages**. Use `--fetch-report`, `--train-report`, and `--test-report` for custom input paths or `--output` for a different combined file.
 

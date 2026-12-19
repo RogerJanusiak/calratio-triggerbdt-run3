@@ -37,10 +37,11 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v6
-      - run: test -s pages/site/index.html && test -s pages/site/aod.html && test -s pages/site/daod.html
+      - name: Add report version menu
+        run: python3 pages/build_site.py "${{ runner.temp }}/site"
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: pages/site
+          path: ${{ runner.temp }}/site
       - name: Deploy report
         id: deployment
         uses: actions/deploy-pages@v4
