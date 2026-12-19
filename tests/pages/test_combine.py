@@ -67,7 +67,7 @@ def test_combine_reports_writes_one_file_with_all_three_sections(tmp_path):
     assert combined.count('<nav class="report-navigation"') == 1
     assert combined.count("real content") == 3
     assert 'href="https://rogerjanusiak.github.io/calratio-triggerbdt-run4/" target="_top"' in combined
-    assert 'Download debug log' in combined
+    assert 'Download debug log' not in combined
     assert 'Download training log' in combined
     assert 'class="navbar"' not in combined
 

@@ -77,10 +77,9 @@ def test(
     veto_model = veto_model or (DEFAULT_DAOD_MODEL_PATH if daod else DEFAULT_VETO_MODEL_PATH)
     report_path = report_path or report_path_for("test", daod)
 
-    from calratiotriggerbdt.core.debug_logs import record_report_debug_logs
     from calratiotriggerbdt.core.versioning import using_run_version
 
-    with using_run_version(version), record_report_debug_logs(report_path if not fetch_only else None):
+    with using_run_version(version):
         from dataclasses import replace
 
         import calratiotriggerbdt.test.queries as queries

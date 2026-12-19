@@ -1,13 +1,9 @@
-"""Capture Python debug records and console output for self-contained reports."""
+"""Capture Python debug records and console output for worker diagnostics."""
 
-import html
 import io
 import logging
 import sys
-import traceback
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from datetime import datetime, timezone
-from pathlib import Path
 
 
 _active_handlers = []
@@ -68,34 +64,3 @@ def capture_debug_logs(*, echo=True):
         for handler, level in handlers.items():
             handler.setLevel(level)
         capture.close()
-
-
-@contextmanager
-def record_report_debug_logs(report_path):
-    """Append logs only to a report written by this invocation."""
-    if report_path is None:
-        yield
-        return
-    path = Path(report_path)
-    previous = path.stat().st_mtime_ns if path.exists() else None
-    with capture_debug_logs() as logs:
-        from calratiotriggerbdt import __version__
-        from calratiotriggerbdt.core.versioning import get_run_version
-
-        print(f"Run started: {datetime.now(timezone.utc).isoformat()}", file=logs)
-        print(f"Run version: {get_run_version()}; Package version: {__version__}", file=logs)
-        print(f"Command: {sys.argv!r}\nWorking directory: {Path.cwd()}", file=logs)
-        try:
-            yield
-        except BaseException:
-            traceback.print_exc(file=logs)
-            raise
-        finally:
-            print(f"Run finished: {datetime.now(timezone.utc).isoformat()}", file=logs)
-            if path.exists() and path.stat().st_mtime_ns != previous:
-                document = path.read_text(encoding='utf-8')
-                section = ('<main><div class="wrap"><section class="card debug-logs">'
-                           '<h2>Full debug logs</h2><details><summary>Show full run log</summary>'
-                           f'<pre class="log">{html.escape(logs.getvalue())}</pre>'
-                           '</details></section></div></main>')
-                path.write_text(document.replace('</body>', section + '\n</body>', 1), encoding='utf-8')
