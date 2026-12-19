@@ -150,7 +150,7 @@ The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `sc
 
 ### AOD and DAOD reports
 
-The site root redirects to `aod.html` and preserves the selected tab. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The Run 3 DAOD jet width comparison uses the same 4,125 of 4,129 files across 16 datasets for both models. The previous UChicago ServiceX study supplied the expected counts. This comparison includes both complete background samples but omits the four signal files recovered separately for the previous study. The public page omits raw debug logs because they can contain signed URLs and local paths.
+At deployment, the site root selects the highest numeric version with an AOD report and preserves the selected tab. It falls back to unversioned AOD if no versioned AOD exists. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The Run 3 DAOD jet width comparison uses the same 4,125 of 4,129 files across 16 datasets for both models. The previous UChicago ServiceX study supplied the expected counts. This comparison includes both complete background samples but omits the four signal files recovered separately for the previous study. The public page omits raw debug logs because they can contain signed URLs and local paths.
 
 | Stage | Default AOD file | File with `--daod` |
 | --- | --- | --- |
@@ -163,11 +163,10 @@ Use the same format flag for each stage. Keep training inputs and model paths se
 
 Commit the updated file under `pages/site/` and merge its pull request to publish it.
 The Pages deployment adds a **Version** dropdown to the deployed copies.
-The unversioned reports remain **Main**. Add self-contained reports named
+Unversioned reports are optional and appear under **Main**. Add self-contained reports named
 `aod-1.3.3.html` and/or `daod-1.3.3.html` for a version with separate formats,
 or `index-1.0.0.html` for a standalone report. Use numeric `X.Y.Z` versions
-and one naming scheme per version. The menu keeps the selected format when
-available. To preview, run `python3 pages/build_site.py ../preview-site`
+and one naming scheme per version. For split reports, the menu keeps the selected format. If that format is missing, a notice links to the other format for the same version. To preview, run `python3 pages/build_site.py ../preview-site`
 with a new output directory and open its `index.html`.
 
 The individual reports in `pages/` are gitignored. GitHub Actions runs the offline tests on pull requests and pushes to `main`. After the tests pass on `main`, it deploys `pages/site/` to GitHub Pages. Set the publishing source to **GitHub Actions** under **Settings → Pages**. Use `--fetch-report`, `--train-report`, and `--test-report` for custom input paths or `--output` for a different combined file.

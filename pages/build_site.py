@@ -14,7 +14,11 @@ def discover(site):
             study, version = match.groups()
             versions.setdefault(version, {})[study] = path.name
 
-    catalog = {"Main": {"aod": "aod.html", "daod": "daod.html"}}
+    catalog = {}
+    main = {study: f"{study}.html" for study in ("aod", "daod")
+            if (site / f"{study}.html").is_file()}
+    if main:
+        catalog["Main"] = main
     for version in sorted(versions, key=lambda v: tuple(map(int, v.split("."))), reverse=True):
         files = versions[version]
         if "index" in files and len(files) > 1:
@@ -26,7 +30,7 @@ def discover(site):
 def selector(catalog, current, study):
     options = []
     for version, files in catalog.items():
-        target = files.get(study) or files.get("aod") or next(iter(files.values()))
+        target = files.get(study) or files.get("aod") or files["index"]
         selected = " selected" if version == current else ""
         options.append(f'<option value="{target}"{selected}>{version}</option>')
     legacy = " · Single report" if study == "index" else ""
@@ -61,21 +65,56 @@ def decorate(data, control):
     return data[:body.end()] + bar + data[body.end():]
 
 
+def missing_report(version, study, other):
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run 3 · {study.upper()} · {version}</title>
+<style>body {{font:1rem/1.6 system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}}
+nav {{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}}</style></head>
+<body><nav class="report-navigation"><strong>Run 3</strong>
+<a href="{other}.html" data-study-link>Open {other.upper()} {version}</a></nav>
+<main><h1>{study.upper()} · {version}</h1>
+<p>No {study.upper()} report was generated for this version.</p></main>
+<script>document.querySelector('[data-study-link]').href += location.search + location.hash;</script>
+</body></html>""".encode()
+
+
 def build(site, output):
     catalog = discover(site)
-    for name in ("index.html", "aod.html", "daod.html"):
-        if not (site / name).stat().st_size:
-            raise ValueError(f"Empty {name}")
+    if not catalog:
+        raise ValueError("No reports found")
+    # Choose a real release before adding pages for missing formats.
+    latest = next((files["aod"] for version, files in catalog.items()
+                   if version != "Main" and "aod" in files), None)
+    if not latest:
+        latest = catalog.get("Main", {}).get("aod") or next(
+            name for files in catalog.values() for name in files.values()
+        )
+
+    for version, files in catalog.items():
+        if "index" not in files:
+            suffix = "" if version == "Main" else f"-{version}"
+            for study in ("aod", "daod"):
+                files.setdefault(study, f"{study}{suffix}.html")
+
+    index = (site / "index.html").read_text()
+    if not index.strip():
+        raise ValueError("Empty index.html")
     shutil.copytree(site, output)
+    (output / "index.html").write_text(index.replace("aod.html", latest))
     for version, files in catalog.items():
         for study, name in files.items():
-            data = (site / name).read_bytes()
-            control = selector(catalog, version, study)
             other = "daod" if study == "aod" else "aod"
-            if other not in files:
-                # Keep the element for the original study-link hash handler.
-                data = data.replace(b' data-study-link>', b' data-study-link style="display:none">')
-            elif b" data-study-link" in data:
+            path = site / name
+            data = path.read_bytes() if path.exists() else missing_report(version, study, other)
+            if not data.strip():
+                raise ValueError(f"Empty {name}")
+            control = selector(catalog, version, study)
+            if study == "index":
+                (output / name).write_bytes(decorate(data, control))
+                continue
+            if b" data-study-link" in data:
                 data = data.replace(f'href="{other}.html"'.encode(), f'href="{files[other]}"'.encode())
             else:
                 control += f'<a href="{files[other]}">{other.upper()}</a>'.encode()
