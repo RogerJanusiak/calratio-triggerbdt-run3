@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import awkward as ak
 import numpy as np
 import uproot
-from servicex import Sample
+from servicex import Sample, dataset as sx_dataset
 
 from func_adl_servicex_xaodr25 import FADLStream, FuncADLQueryPHYS, cpp_float
 from func_adl_servicex_xaodr25.trigger import tdt_chain_fired
@@ -15,7 +15,7 @@ from func_adl_servicex_xaodr25.xAOD.vertex_v1 import Vertex_v1
 
 from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, FetchConfig, parse_dataset
 from calratiotriggerbdt.core.query import (
-    deliver_all, servicex_dataset, servicex_name, tdt_jet_passed,
+    deliver_all, servicex_name, tdt_jet_passed,
 )
 
 MIN_JET_PT_GEV = 30.0
@@ -201,14 +201,19 @@ def dataset_name(index: int, tag: str, input_format: str) -> str:
     return servicex_name(f"{index:04d}_{tag}", input_format, step="test")
 
 
-def build_samples(config: FetchConfig) -> list[Sample]:
+def scoring_file_limit(config: FetchConfig, dataset: str, all_events: bool):
+    """Only limited runs apply file caps. Pinned URLs belong to training."""
+    return None if all_events else config.num_files_for(dataset)
+
+
+def build_samples(config: FetchConfig, *, all_events: bool = True) -> list[Sample]:
     samples = []
     for i, (dataset, is_signal) in enumerate(config.datasets(), 1):
         info = parse_dataset(dataset, is_signal)
         samples.append(
             Sample(
                 Name=dataset_name(i, info.tag, config.input_format),
-                Dataset=servicex_dataset(dataset, config),
+                Dataset=sx_dataset.Rucio(dataset, num_files=scoring_file_limit(config, dataset, all_events)),
                 Query=get_full_query(config, info.is_signal),
             )
         )
@@ -265,7 +270,7 @@ def background_preselection_efficiencies(config: FetchConfig, scoring_files: dic
             })
         sample = Sample(
             Name=servicex_name(str(index), config.input_format, step="preselection"),
-            Dataset=servicex_dataset(dataset, config),
+            Dataset=sx_dataset.Rucio(dataset),
             Query=query,
         )
         missing.append((dataset, sample))
@@ -283,7 +288,7 @@ def background_preselection_efficiencies(config: FetchConfig, scoring_files: dic
 
 
 def iter_data(config: FetchConfig, all_events: bool = True, on_dataset=None):
-    results = deliver_all(build_samples(config), config)
+    results = deliver_all(build_samples(config, all_events=all_events), config)
     from calratiotriggerbdt.test.split import heldout_files, selected_batches
 
     for i, (dataset, is_signal) in enumerate(config.datasets(), 1):

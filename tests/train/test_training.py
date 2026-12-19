@@ -173,7 +173,6 @@ def test_daod_pair_shares_training_split_and_scoring_delivery(tmp_path, monkeypa
         assert f"{label} — Val ROC AUC" in document
 
     deliver = Mock(return_value={})
-    monkeypatch.setattr(queries, "build_samples", lambda config: [])
     monkeypatch.setattr(queries, "deliver_all", deliver)
     monkeypatch.setattr(veto_emulation, "track_model_path", primary)
     monkeypatch.setattr(veto_emulation, "veto_model_path", primary)
@@ -186,6 +185,9 @@ def test_daod_pair_shares_training_split_and_scoring_delivery(tmp_path, monkeypa
     result = CliRunner().invoke(app, ["test", "--daod", "--model", str(primary), "-r", str(output)])
     assert result.exit_code == 0, result.exception
     deliver.assert_called_once()
+    samples, config = deliver.call_args.args
+    assert [s.Dataset.dataset for s in samples] == [did for did, _ in config.datasets()]
+    assert all(s.Dataset.num_files is None for s in samples)
     first, second = scans.call_args_list
     assert first.args[2] is second.args[2] is deliver.return_value
     assert first.kwargs["checkpoint_dir"] != second.kwargs["checkpoint_dir"]

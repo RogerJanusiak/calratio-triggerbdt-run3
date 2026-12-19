@@ -114,9 +114,7 @@ def test(
             legacy_dir = Path(f"results_checkpoints_inclusive_{mode}")
             if not checkpoint_dir.exists() and legacy_dir.is_dir():
                 checkpoint_dir = legacy_dir
-        if all_events:
-            config = replace(config, num_files=None, num_files_overrides={})
-        else:
+        if not all_events:
             config = replace(
                 config,
                 num_files=None if config.num_files is None else config.num_files * num_files_multiplier,
@@ -124,7 +122,7 @@ def test(
             )
 
         print(f"Fetching {config.input_format.upper()} inputs from {len(config.datasets())} datasets")
-        delivered = queries.deliver_all(queries.build_samples(config), config)
+        delivered = queries.deliver_all(queries.build_samples(config, all_events=all_events), config)
         print(f"Delivered {len(delivered)} datasets")
 
         if fetch_only:
