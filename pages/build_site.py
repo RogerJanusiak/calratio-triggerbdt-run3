@@ -37,7 +37,7 @@ def selector(catalog, current, study):
     return f"""
 <label style="display:inline-flex;align-items:center;gap:.4rem;font-size:.9rem">
   Version
-  <select id="report-release" style="font:inherit;padding:.25rem;border-radius:.3rem"
+  <select id="report-release" style="font:inherit;min-width:0;padding:.25rem;border-radius:.3rem"
           onchange="location.assign(this.value + location.search + location.hash)">
     {''.join(options)}
   </select>{legacy}
@@ -65,18 +65,49 @@ def decorate(data, control):
     return data[:body.end()] + bar + data[body.end():]
 
 
-def missing_report(version, study, other):
-    return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+def missing_report(version, study, other, source):
+    # Reuse this release's report theme without including its data or scripts.
+    theme = re.search(rb"<style>.*?</style>", source.read_bytes(), re.S)
+    styles = theme.group().decode() if theme else ""
+    switch = "".join(
+        f'<span aria-current="true">{name.upper()}</span>' if name == study else
+        f'<a href="{name}.html" target="_top" data-study-link>{name.upper()}</a>'
+        for name in ("aod", "daod")
+    )
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Run 3 · {study.upper()} · {version}</title>
-<style>body {{font:1rem/1.6 system-ui;max-width:60rem;margin:2rem auto;padding:0 1rem}}
-nav {{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}}</style></head>
-<body><nav class="report-navigation"><strong>Run 3</strong>
-<a href="{other}.html" data-study-link>Open {other.upper()} {version}</a></nav>
-<main><h1>{study.upper()} · {version}</h1>
-<p>No {study.upper()} report was generated for this version.</p></main>
-<script>document.querySelector('[data-study-link]').href += location.search + location.hash;</script>
+<title>CalRatio BDT · Run 3 · {study.upper()} · {version}</title>
+{styles}
+<style>
+  .pending a {{
+    display: inline-block; background: var(--brand); color: white;
+    border-radius: var(--radius); padding: .5rem .9rem; text-decoration: none;
+  }}
+  .pending a:hover {{ text-decoration: underline; }}
+</style>
+</head>
+<body data-run="run3" data-study="{study}">
+<nav class="report-navigation" aria-label="Reports">
+  <strong>CalRatio BDT · Run 3</strong>
+  <div class="study-switch" role="group" aria-label="Study format">{switch}</div>
+  <a class="run-switch" href="https://rogerjanusiak.github.io/calratio-triggerbdt-run4/" target="_top">Go to Run 4</a>
+</nav>
+<main class="pending">
+  <div class="card">
+    <span class="pending-label">Report unavailable</span>
+    <h1>{study.upper()} · {version}</h1>
+    <p>No {study.upper()} report was generated for this version.</p>
+    <a href="{other}.html" data-study-link>View {other.upper()} report</a>
+  </div>
+</main>
+<script>
+  document.querySelectorAll('[data-study-link]').forEach(link => {{
+    link.href += location.search + location.hash;
+  }});
+</script>
 </body></html>""".encode()
 
 
@@ -107,7 +138,9 @@ def build(site, output):
         for study, name in files.items():
             other = "daod" if study == "aod" else "aod"
             path = site / name
-            data = path.read_bytes() if path.exists() else missing_report(version, study, other)
+            data = path.read_bytes() if path.exists() else missing_report(
+                version, study, other, site / files[other]
+            )
             if not data.strip():
                 raise ValueError(f"Empty {name}")
             control = selector(catalog, version, study)

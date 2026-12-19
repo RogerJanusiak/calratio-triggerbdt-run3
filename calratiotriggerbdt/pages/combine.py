@@ -3,61 +3,10 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 
-RUN_SWITCH_SCRIPT = """
+STUDY_LINK_SCRIPT = """
     const studyLink = document.querySelector('[data-study-link]');
     function syncStudyLink() {
       studyLink.hash = location.hash;
-    }
-    const runButton = document.querySelector('.run-switch');
-    // Run 4 currently publishes AOD only.
-    runButton.hidden = document.body.dataset.study === 'daod' ||
-      location.protocol !== 'https:' || location.hostname !== 'rogerjanusiak.github.io';
-    const alternate = runButton.dataset.other;
-    const host = window.frameElement;
-    if (host?.id === 'alternate-report') {
-      runButton.addEventListener('click', () => {
-        host.dispatchEvent(new CustomEvent('return-to-report', {detail: location.hash}));
-      });
-    } else if (!runButton.hidden) {
-      runButton.addEventListener('click', () => {
-        const frame = document.createElement('iframe');
-        frame.id = 'alternate-report';
-        frame.title = runButton.textContent;
-        frame.src = '/calratio-triggerbdt-' + alternate + '/' + location.hash;
-        const content = document.querySelector('#local-report');
-        const status = document.querySelector('#run-status');
-        status.textContent = 'Loading Run ' + alternate.slice(-1) + '…';
-        status.hidden = false;
-        frame.hidden = true;
-        runButton.disabled = true;
-        function restore(hash) {
-          frame.remove();
-          content.hidden = false;
-          runButton.disabled = false;
-          status.hidden = true;
-          if (hash !== location.hash) {
-            history.replaceState(null, '', location.pathname + location.search + hash);
-            showReport();
-            window.scrollTo(0, 0);
-          }
-          runButton.focus({preventScroll: true});
-        }
-        frame.addEventListener('return-to-report', event => restore(event.detail));
-        frame.addEventListener('load', () => {
-          if (frame.contentDocument?.body?.dataset.run !== alternate ||
-              (frame.contentDocument.body.dataset.study || 'aod') !== document.body.dataset.study) {
-            restore(location.hash);
-            status.textContent = 'Could not load the other report. Try again later.';
-            status.hidden = false;
-            return;
-          }
-          status.hidden = true;
-          content.hidden = true;
-          frame.hidden = false;
-          frame.focus();
-        }, {once: true});
-        document.body.append(frame);
-      });
     }
 """
 
@@ -158,7 +107,6 @@ def _combined_html(sections: list[tuple[ReportPage, str]], *, daod: bool = False
 <title>CalRatio BDT · Run 3 · {study}</title>
 <style>{HTML_STYLE}
   [hidden] {{ display: none !important; }}
-  #alternate-report {{ position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }}
   .report-navigation strong {{ margin-right: auto; white-space: nowrap; }}
   .report-navigation {{
     position: sticky; top: 0; z-index: 100;
@@ -198,8 +146,7 @@ def _combined_html(sections: list[tuple[ReportPage, str]], *, daod: bool = False
 <nav class="report-navigation" aria-label="Reports">
   <strong>CalRatio BDT · Run 3</strong>
   <div class="study-switch" role="group" aria-label="Study format">{study_links}</div>
-  <button class="run-switch" data-other="run4" hidden>Switch to Run 4</button>
-  <span id="run-status" role="status" hidden>Loading Run 4…</span>
+  <a class="run-switch" href="https://rogerjanusiak.github.io/calratio-triggerbdt-run4/" target="_top">Go to Run 4</a>
   <div class="stage-links">{nav_links}</div>
 </nav>
 {sections_html}
@@ -224,7 +171,7 @@ def _combined_html(sections: list[tuple[ReportPage, str]], *, daod: bool = False
       showReport();
       window.scrollTo(0, 0);
     }}));
-{RUN_SWITCH_SCRIPT}
+{STUDY_LINK_SCRIPT}
     window.addEventListener('hashchange', showReport);
     window.addEventListener('popstate', showReport);
     showReport();

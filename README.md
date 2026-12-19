@@ -144,13 +144,13 @@ The results report lists every configured dataset beside the ROC, with delivered
 
 The page builder groups the available stages under one header. Use `rjbdt pages` for AOD and `rjbdt pages --daod` for DAOD. A build with no matching inputs leaves the existing page unchanged.
 
-The sticky toolbar keeps the dataset picker and log downloads in reach. Each step offers its debug log when recorded, and Training also offers its training log. On GitHub Pages, use **Switch to Run 4** to load the other report in place. Both repositories publish independently. The switch requires both sites to have the updated viewer. Local HTML remains standalone.
+The sticky toolbar keeps the dataset picker and log downloads in reach. Each step offers its debug log when recorded, and Training also offers its training log. **Go to Run 4** opens the Run 4 homepage without carrying over the Run 3 version, study, or tab.
 
 The **Datasets** tab (`#datasets`) lists the fetched samples with full Rucio `scope:name` identifiers, tags and available DSIDs. Expand a sample for event and jet counts, trigger passes, weights, warnings and background normalization. The fetch report also shows each identifier beside its plots. The catalog travels with the fetch HTML. Regenerate older fetch reports with `rjbdt fetch` before combining to include this tab.
 
 ### AOD and DAOD reports
 
-At deployment, the site root selects the highest numeric version with an AOD report and preserves the selected tab. It falls back to unversioned AOD if no versioned AOD exists. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 4 switch is available on AOD only. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The Run 3 DAOD jet width comparison uses the same 4,125 of 4,129 files across 16 datasets for both models. The previous UChicago ServiceX study supplied the expected counts. This comparison includes both complete background samples but omits the four signal files recovered separately for the previous study. The public page omits raw debug logs because they can contain signed URLs and local paths.
+At deployment, the site root selects the highest numeric version with an AOD report and preserves the selected tab. It falls back to unversioned AOD if no versioned AOD exists. Use the AOD and DAOD selector to switch studies at the same report tab. The Run 3 DAOD page includes the fetch, training and evaluation reports and dataset catalog. The Run 3 DAOD jet width comparison uses the same 4,125 of 4,129 files across 16 datasets for both models. The previous UChicago ServiceX study supplied the expected counts. This comparison includes both complete background samples but omits the four signal files recovered separately for the previous study. The public page omits raw debug logs because they can contain signed URLs and local paths.
 
 | Stage | Default AOD file | File with `--daod` |
 | --- | --- | --- |
