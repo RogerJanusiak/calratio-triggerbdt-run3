@@ -74,3 +74,36 @@ def test_main_only(site, tmp_path):
     out = tmp_path / "out"
     build(site, out)
     assert (out / "index.html").read_bytes() == (site / "index.html").read_bytes()
+
+
+@pytest.mark.parametrize("study, other", [("aod", "daod"), ("daod", "aod")])
+def test_missing_report_uses_release_theme(site, tmp_path, study, other):
+    theme = "<style>:root { --brand: #2468ae; }</style>"
+    (site / f"{other}-1.2.0.html").write_text(
+        f"<head>{theme}</head><body>Study results<script>plot()</script></body>"
+    )
+    out = tmp_path / "out"
+    build(site, out)
+    page = (out / f"{study}-1.2.0.html").read_text()
+    assert theme in page
+    assert "Study results" not in page and "plot()" not in page
+    assert '<strong>CalRatio BDT · Run 3</strong>' in page
+    assert 'class="study-switch"' in page
+    assert f'<span aria-current="true">{study.upper()}</span>' in page
+    assert 'class="pending"' in page and 'class="card"' in page
+    assert page.count(f'href="{other}-1.2.0.html"') == 2
+    assert f'value="{study}-1.2.0.html" selected' in page
+
+
+def test_run4_homepage_on_published_and_missing_reports(tmp_path):
+    site = Path(__file__).resolve().parents[2] / "pages/site"
+    out = tmp_path / "out"
+    build(site, out)
+    for study in ("aod", "daod"):
+        reports = list(out.glob(f"{study}-*.html"))
+        assert reports
+        for report in reports:
+            page = report.read_text()
+            assert page.count('href="https://rogerjanusiak.github.io/calratio-triggerbdt-run4/"') == 1
+            assert 'target="_top">Go to Run 4</a>' in page
+            assert "runButton.hidden" not in page
