@@ -94,7 +94,16 @@ Defaults to the fetch default output directory; pass a path to target a differen
 
 ## `rjbdt train` - train the jet-level veto BDT
 
-AOD training uses nine features including jet timing. For DAOD, use a separate fetch directory and the same DAOD dataset configuration throughout.
+AOD training uses 13 features including jet timing. The four track momentum inputs use
+tracks matched within ΔR < 0.4, track pT capped at 1000 GeV and the track pileup score s.
+`lead_frac` is the largest track pT divided by jet pT. `soft_max` is the maximum
+of pT × (1 − s). `cone05_pt` sums pT within ΔR < 0.05 and `soft_core` sums
+pT × (1 − s) within ΔR < 0.2. Jets without associated tracks have missing maxima and zero sums.
+The existing AOD parquet and scoring inputs already contain the required track and jet arrays.
+Older named models keep their own input order. Use `--model-seed 83` to reproduce
+the selected four-feature fit with the original event split.
+
+For DAOD, use a separate fetch directory and the same DAOD dataset configuration throughout.
 
 ```bash
 rjbdt fetch --daod -c daod.yaml --output-dir training_data/daod

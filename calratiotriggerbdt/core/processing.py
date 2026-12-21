@@ -13,6 +13,8 @@ FEATURES = [
     "jet_pt", "jet_eta", "jet_timing", "jet_width", "jet_emf",
     "n_tracks", "min_track_score", "max_track_score", "mean_track_score", "min_track_dr",
 ]
+AOD_TRACK_FEATURES = ["lead_frac", "soft_max", "cone05_pt", "soft_core"]
+AOD_FEATURES = [name for name in FEATURES if name != "jet_width"] + AOD_TRACK_FEATURES
 LABEL = "signal"
 
 TRACK_SCORE_FEATURES = ["pt", "phi", "eta", "d0", "qOverP", "delta_z0", "theta"]
@@ -126,6 +128,21 @@ def track_features(scores, distances):
         "max_track_score": ak.fill_none(ak.max(scores, axis=-1), np.nan),
         "mean_track_score": ak.fill_none(ak.mean(scores, axis=-1), np.nan),
         "min_track_dr": ak.fill_none(ak.min(distances, axis=-1), np.nan),
+    }
+
+
+def track_momentum_features(jet_pt, track_pt, scores, distances):
+    """Reduce the associated tracks per jet, using the study's GeV and cone conventions."""
+    # Match the jet input precision used when selecting the four features.
+    jet_pt = ak.values_astype(jet_pt, np.float32)
+    pt = np.minimum(ak.values_astype(track_pt, np.float64), 1000.0)
+    weighted = pt * (1.0 - ak.values_astype(scores, np.float64))
+    leading = ak.fill_none(ak.max(pt, axis=-1), np.nan)
+    return {
+        "lead_frac": leading / ak.where(jet_pt > 0, jet_pt, np.nan),
+        "soft_max": ak.fill_none(ak.max(weighted, axis=-1), np.nan),
+        "cone05_pt": ak.sum(pt[distances < 0.05], axis=-1),
+        "soft_core": ak.sum(weighted[distances < 0.2], axis=-1),
     }
 
 

@@ -12,7 +12,7 @@ import pandas as pd
 import xgboost as xgb
 
 from calratiotriggerbdt.core.config import JZ2_DSID, without_width_path
-from calratiotriggerbdt.core.processing import FEATURES, LABEL, track_features
+from calratiotriggerbdt.core.processing import AOD_FEATURES, FEATURES, LABEL, track_features, track_momentum_features
 from calratiotriggerbdt.core.weighting import cross_section_weight, sum_of_weights_from_fetch_output, with_sum_of_weights
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,7 @@ def load_data(
     input_dir: Path,
     apply_gev_cut: bool = False,
     apply_calratio_cut: bool = False,
+    include_momentum: bool = False,
 ) -> pd.DataFrame:
     files = sorted(input_dir.glob("*.parquet"))
     if not files:
@@ -76,6 +77,10 @@ def load_data(
               "jet_pt", "jet_eta", "jet_timing", "jet_width", "jet_emf", "mcEventWeight", LABEL]
     columns = {name: data[name] for name in fields}
     columns.update(track_features(data["track_pileup_score"], data["track_dr"]))
+    if include_momentum:
+        columns.update(track_momentum_features(
+            data["jet_pt"], data["track_pt"], data["track_pileup_score"], data["track_dr"],
+        ))
     df = pd.DataFrame({name: ak.to_numpy(values) for name, values in columns.items()})
 
     logger.info("Class counts:\n%s", df[LABEL].value_counts())
@@ -94,6 +99,7 @@ def train(
     luminosity_fb: float = 1.0,
     weight_background: bool = False,
     daod: bool = False,
+    model_seed: Optional[int] = None,
 ) -> xgb.Booster:
     log_buffer = io.StringIO()
     log_handler = logging.StreamHandler(log_buffer)
@@ -108,6 +114,7 @@ def train(
             runs = _run_training(
                 input_dir, output_model, apply_gev_cut, apply_calratio_cut,
                 background_xsec or {}, luminosity_fb, weight_background, daod=daod,
+                model_seed=model_seed,
             )
     finally:
         logger.removeHandler(log_handler)
@@ -142,6 +149,7 @@ def train(
             for name, fig in diagnostics.items():
                 plots_by_metric.setdefault(name, {})[prefix + name] = fig
             rows = [
+                ("Model seed", str(PARAMS["seed"] if model_seed is None else model_seed)),
                 ("Train rows", f"{report_context['n_train']:,}"),
                 ("Val rows", f"{report_context['n_val']:,}"),
                 ("Background weighted for training", str(weight_background)),
@@ -207,8 +215,10 @@ def _run_training(
     luminosity_fb: float = 1.0,
     weight_background: bool = False,
     daod: bool = False,
+    model_seed: Optional[int] = None,
 ) -> dict[str, tuple[xgb.Booster, dict, Path]]:
-    df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut)
+    df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut,
+                   include_momentum=not daod)
     background_xsec = with_sum_of_weights(background_xsec, sum_of_weights_from_fetch_output(input_dir))
 
     df["weight"] = compute_training_weights(
@@ -245,16 +255,17 @@ def _run_training(
     if daod and not np.isfinite(train_df["jet_width"]).any():
         raise ValueError("DAOD training requires finite jet_width values. Check the fetch directory and --daod.")
     reduced = [name for name in FEATURES if name != "jet_width"]
-    variants = {"": (output_model, reduced)}
+    variants = {"": (output_model, AOD_FEATURES)}
     if daod:
         variants = {
             "With jet width": (output_model, FEATURES),
             "Without jet width": (without_width_path(output_model), reduced),
         }
+    seed = PARAMS["seed"] if model_seed is None else model_seed
     runs = {}
     for label, (path, features) in variants.items():
         logger.info("Training %s", path)
-        model, context = _fit_model(train_df, val_df, features)
+        model, context = _fit_model(train_df, val_df, features, seed=seed)
         for split, frame in (("train", train_df), ("val", val_df)):
             background = ~frame["is_signal"].astype(bool)
             jz2 = frame["dsid"] == JZ2_DSID
@@ -269,7 +280,7 @@ def _run_training(
     return runs
 
 
-def _fit_model(train_df, val_df, features):
+def _fit_model(train_df, val_df, features, *, seed=None):
     logger.info("Training features: %s", ", ".join(features))
     X_train, y_train, w_train = train_df[features], train_df[LABEL], train_df["weight"]
     X_val, y_val, w_val = val_df[features], val_df[LABEL], val_df["eval_weight"]
@@ -285,6 +296,8 @@ def _fit_model(train_df, val_df, features):
         scale_pos_weight, sum_w.loc[0], sum_w.loc[1], counts.loc[0], counts.loc[1],
     )
     params = {**PARAMS, "scale_pos_weight": scale_pos_weight}
+    if seed is not None:
+        params["seed"] = seed
 
     evals_result: dict = {}
 
