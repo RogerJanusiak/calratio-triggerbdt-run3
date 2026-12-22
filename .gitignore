@@ -26,6 +26,8 @@ calratiobdt.egg-info
 test_report*
 test_checkpoints_inclusive_all/
 test_checkpoints_inclusive_limited/
+test_checkpoints_fiducial_all/
+test_checkpoints_fiducial_limited/
 /pages/run3_aod_*_report.html
 /pages/run3_daod_*_report.html
 /models/veto_bdt_daod_without_width.json

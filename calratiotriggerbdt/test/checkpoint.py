@@ -30,7 +30,7 @@ def manifest_for(
     *, track_model, scoring_settings
 ) -> dict:
     manifest = {
-        "inclusive_schema": 3,
+        "inclusive_schema": 4,
         "track_model": str(track_model),
         "track_model_sha256": sha256(Path(track_model).read_bytes()).hexdigest(),
         "veto_model_sha256": sha256(Path(veto_model).read_bytes()).hexdigest(),

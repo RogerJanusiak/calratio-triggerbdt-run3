@@ -168,6 +168,10 @@ def process_group(files, did, signal, config, training, track, models, fs, smoke
     totals = np.zeros(2)
     for file, entries in heldout_files(files, training, did, True, include_unselected=True):
         for rows in selected_batches(file, entries):
+            if signal:
+                rows = rows[ak.any(llp_fiducial_mask(rows, config), axis=1)]
+                if not len(rows):
+                    continue
             keys = pd.DataFrame({k: ak.to_numpy(rows[k]).astype("uint64") for k in ("runNumber", "eventNumber")})
             keys["dataset"] = did
             hashes = pd.util.hash_pandas_object(keys, index=False, hash_key="0000000000000821")
@@ -175,8 +179,6 @@ def process_group(files, did, signal, config, training, track, models, fs, smoke
             weight = ak.to_numpy(rows.mcEventWeight).astype(float)
             totals += np.bincount(cal.astype(int), weights=weight, minlength=2)
             keep = ak.to_numpy(rows.passedPreselection == 1)
-            if signal:
-                keep &= ak.to_numpy(ak.any(llp_fiducial_mask(rows, config), axis=1))
             if not keep.any():
                 continue
             frame = score_batch(rows[keep], config, signal, track, models, fs)

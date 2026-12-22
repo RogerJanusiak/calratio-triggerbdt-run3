@@ -117,7 +117,7 @@ def _fake_signal_rows(lxy):
 
 def test_process_file_signal_requires_fiducial_llp_for_a_pass():
     # Event 1's LLP decays at Lxy=500 mm, outside the 2000-3800 mm window,
-    # so it only contributes to the full-trigger denominator.
+    # so it contributes to neither denominator.
     rows = _fake_signal_rows([3000.0, 500.0, 3000.0])
     rows = ak.with_field(rows, [[45.0], [40.0], [40.0, 50.0]], "jet_pt")
     kept = rows[[True, False, True]]
@@ -132,7 +132,7 @@ def test_process_file_signal_requires_fiducial_llp_for_a_pass():
             is_signal=True, file="f1", entries=0, all_events=False, score_cuts=_SCORE_CUTS,
         )
 
-    assert result["raw_sum_of_weights"] == pytest.approx(6.0)  # weights 1 + 2 + 3
+    assert result["raw_sum_of_weights"] == pytest.approx(4.0)  # weights 1 + 3
     assert result["trigger_counter"].fired_weight[0] == pytest.approx(3.0)
     assert list(result["veto_counter"].fired_weight) == pytest.approx([3.0, 0.0])
 
@@ -151,13 +151,13 @@ def test_fiducial_signal_failing_preselection_is_only_in_full_denominator(flag_d
          patch("calratiotriggerbdt.test.scan.base_emulation.apply_emulation", return_value=base), \
          patch("calratiotriggerbdt.test.scan.veto_emulation.score", return_value=scored):
         counts = _process_file("s", dataset, True, "f", None, True, _SCORE_CUTS)
-    assert (counts["inclusive_count"], counts["event_count"]) == (3, 1)
-    assert counts["inclusive_weight_sq"] == 14
+    assert (counts["inclusive_count"], counts["event_count"]) == (2, 1)
+    assert counts["inclusive_weight_sq"] == 10
     for full in (True, False):
         view = _combine_datasets(FetchConfig(signal=[dataset]), _SCORE_CUTS, {"s": (dataset, True)},
                                  {"s": counts}, full_trigger=full)
         for key in ("veto_signal", "current_trigger_signal"):
-            assert np.allclose(view[key].efficiency()[0], 0.5 if full else 1.0)
+            assert np.allclose(view[key].efficiency()[0], 0.75 if full else 1.0)
 
 
 def test_process_file_omits_jet_pt_and_jet_weight_for_signal():
