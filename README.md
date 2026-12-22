@@ -100,7 +100,7 @@ tracks matched within ΔR < 0.4, track pT capped at 1000 GeV and the track pileu
 of pT × (1 − s). `cone05_pt` sums pT within ΔR < 0.05 and `soft_core` sums
 pT × (1 − s) within ΔR < 0.2. Jets without associated tracks have missing maxima and zero sums.
 The existing AOD parquet and scoring inputs already contain the required track and jet arrays.
-Older named models keep their own input order. Use `--model-seed 83` to reproduce
+Scoring requires a model with saved feature names. Use `--model-seed 83` to reproduce
 the selected four-feature fit with the original event split.
 
 For DAOD, use a separate fetch directory and the same DAOD dataset configuration throughout.

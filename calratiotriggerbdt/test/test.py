@@ -150,22 +150,17 @@ def test(
 def _validate_pair(primary, companion):
     import xgboost as xgb
 
-    from calratiotriggerbdt.core.processing import FEATURES, LEGACY_FEATURES
+    from calratiotriggerbdt.core.processing import FEATURES
 
-    model = xgb.Booster()
-    model.load_model(str(primary))
-    names = model.feature_names
-    if names not in (FEATURES, LEGACY_FEATURES):
-        raise typer.BadParameter(
-            f"Unexpected features in {primary}. Rebuild both models with rjbdt train --daod.",
-            param_hint="--model",
-        )
-    model.load_model(str(companion))
-    if model.feature_names != [name for name in names if name != "jet_width"]:
-        raise typer.BadParameter(
-            f"Unexpected features in {companion}. Rebuild both models with rjbdt train --daod.",
-            param_hint="--model",
-        )
+    reduced = [name for name in FEATURES if name != "jet_width"]
+    for path, expected in [(primary, FEATURES), (companion, reduced)]:
+        model = xgb.Booster()
+        model.load_model(str(path))
+        if model.feature_names != expected:
+            raise typer.BadParameter(
+                f"Unexpected features in {path}. Rebuild both models with rjbdt train --daod.",
+                param_hint="--model",
+            )
 
 
 def _scan_with_progress(config, delivered, all_events, workers, checkpoint_dir, resume):

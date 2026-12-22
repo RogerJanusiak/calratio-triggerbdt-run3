@@ -196,11 +196,10 @@ def test_daod_pair_shares_training_split_and_scoring_delivery(tmp_path, monkeypa
     render.assert_called_once_with(primary, output, without_width=companion)
 
 
-@pytest.mark.parametrize("legacy", [True, False])
-def test_daod_feature_pair_validation(tmp_path, legacy):
+def test_daod_feature_pair_validation(tmp_path):
     import typer
     import xgboost as xgb
-    from calratiotriggerbdt.core.processing import FEATURES, LEGACY_FEATURES
+    from calratiotriggerbdt.core.processing import FEATURES
     from calratiotriggerbdt.test.test import _validate_pair
 
     def save(name, columns):
@@ -209,11 +208,11 @@ def test_daod_feature_pair_validation(tmp_path, legacy):
         xgb.train({}, data, num_boost_round=1).save_model(path)
         return path
 
-    full = LEGACY_FEATURES if legacy else FEATURES
-    other = FEATURES if legacy else LEGACY_FEATURES
-    primary = save("full.json", full)
-    companion = save("reduced.json", [f for f in full if f != "jet_width"])
+    primary = save("full.json", FEATURES)
+    reduced = [f for f in FEATURES if f != "jet_width"]
+    companion = save("reduced.json", reduced)
     _validate_pair(primary, companion)
-    mixed = save("mixed.json", [f for f in other if f != "jet_width"])
     with pytest.raises(typer.BadParameter, match="Unexpected features"):
-        _validate_pair(primary, mixed)
+        _validate_pair(save("incomplete.json", FEATURES[:-1]), companion)
+    with pytest.raises(typer.BadParameter, match="Unexpected features"):
+        _validate_pair(primary, save("mismatched.json", reduced[:-1]))

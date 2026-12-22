@@ -14,8 +14,6 @@ FEATURES = [
     "n_tracks", "min_track_score", "max_track_score", "mean_track_score", "min_track_dr",
     "lead_frac", "soft_max", "cone05_pt", "soft_core",
 ]
-# Unnamed models and DAOD pairs produced before the momentum inputs.
-LEGACY_FEATURES = FEATURES[:10]
 LABEL = "signal"
 
 TRACK_SCORE_FEATURES = ["pt", "phi", "eta", "d0", "qOverP", "delta_z0", "theta"]

@@ -455,9 +455,17 @@ def test_roc_selector_pairs_each_dataset_with_the_opposite_aggregate(tmp_path):
     assert "Per-dataset results" not in document
 
 
-@pytest.mark.parametrize("names", [None, ["jet_pt", "jet_eta", "jet_emf", "jet_timing"]])
-def test_veto_score_uses_vector_pt_and_eta_properties(names):
-    from calratiotriggerbdt.core.processing import LEGACY_FEATURES
+def test_veto_score_rejects_unnamed_model():
+    from unittest.mock import Mock
+    from calratiotriggerbdt.test.veto_emulation import score
+
+    with patch("calratiotriggerbdt.test.veto_emulation.load_models", return_value=(None, Mock(feature_names=None))):
+        with pytest.raises(ValueError, match="no feature names"):
+            score(ak.Array([]))
+
+
+def test_veto_score_uses_vector_pt_and_eta_properties():
+    names = ["jet_pt", "jet_eta", "jet_emf", "jet_timing"]
     from unittest.mock import Mock
     from calratiotriggerbdt.test.veto_emulation import score
     from tests.fetch.test_processing import load_tiny_track_model, make_full_chunk
@@ -468,7 +476,7 @@ def test_veto_score_uses_vector_pt_and_eta_properties(names):
     with patch("calratiotriggerbdt.test.veto_emulation.load_models", return_value=(load_tiny_track_model(), model)):
         scored = score(jets)
     matrix = model.predict.call_args.args[0]
-    assert matrix.feature_names == (names or LEGACY_FEATURES)
+    assert matrix.feature_names == names
     assert matrix.feature_names[:2] == ["jet_pt", "jet_eta"]
     np.testing.assert_allclose(matrix.get_data().toarray()[:, :2], [[50., 0.], [5., 0.]])
     np.testing.assert_allclose(scored.bdt_score.to_list(), [[0.8, 0.2]])
