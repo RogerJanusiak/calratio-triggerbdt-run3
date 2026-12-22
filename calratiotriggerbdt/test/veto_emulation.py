@@ -1,12 +1,11 @@
 import awkward as ak
-import numpy as np
 import pandas as pd
 import xgboost as xgb
 
 from calratiotriggerbdt.core.config import DEFAULT_MODEL_PATH, DEFAULT_VETO_MODEL_PATH
 from calratiotriggerbdt.core.processing import (
-    AOD_TRACK_FEATURES, FEATURES, build_jets, build_tracks, match_tracks_to_jets,
-    score_tracks, track_features, track_momentum_features,
+    LEGACY_FEATURES, build_jets, build_tracks, match_tracks_to_jets,
+    score_tracks, track_features,
 )
 
 track_model_path = DEFAULT_MODEL_PATH
@@ -41,16 +40,9 @@ def score(sample):
         "jet_timing": jets.timing,
         "jet_width": jets.width,
         "jet_emf": jets.emf,
-        **track_features(nearby_tracks.score, nearby_dR),
+        **track_features(jets.pt, nearby_tracks.pt, nearby_tracks.score, nearby_dR),
     }
-    # Older models without feature names used the full ten-column layout.
-    names = veto_bdt.feature_names or FEATURES
-    if any(name in names for name in AOD_TRACK_FEATURES):
-        # The screen cached scoring tracks and distances as float32.
-        columns.update(track_momentum_features(
-            jets.pt, ak.values_astype(nearby_tracks.pt, np.float32),
-            nearby_tracks.score, ak.values_astype(nearby_dR, np.float32),
-        ))
+    names = veto_bdt.feature_names or LEGACY_FEATURES
     features = pd.DataFrame({name: ak.to_numpy(ak.flatten(columns[name])) for name in names})
 
     bdt_scores_flat = veto_bdt.predict(xgb.DMatrix(features))

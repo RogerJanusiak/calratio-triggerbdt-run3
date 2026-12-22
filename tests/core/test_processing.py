@@ -165,7 +165,7 @@ def test_match_tracks_to_jets_keeps_only_nearby_tracks_per_jet():
 def test_track_features_per_jet():
     scores = ak.Array([[[0.2, 0.8], []]])
     distances = ak.Array([[[0.1, 0.3], []]])
-    features = track_features(scores, distances)
+    features = track_features(ak.Array([[50., 40.]]), ak.Array([[[1., 2.], []]]), scores, distances)
 
     assert features["n_tracks"].tolist() == [[2, 0]]
     for name, value in (("min_track_score", 0.2), ("max_track_score", 0.8),
@@ -238,13 +238,12 @@ def test_iter_chunks_stops_yielding_once_cap_reached(monkeypatch):
 
 
 def test_track_momentum_features():
-    from calratiotriggerbdt.core.processing import track_momentum_features
 
     for nested in (False, True):
         def values(data):
             return ak.Array([data] if nested else data)
 
-        result = track_momentum_features(
+        result = track_features(
             values([100., 50., 2000.]),
             values([[10., 5., 20.], [], [1500.]]),
             values([[0.25, 0., 0.9], [], [0.5]]),

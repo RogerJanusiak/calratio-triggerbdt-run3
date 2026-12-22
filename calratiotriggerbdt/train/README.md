@@ -59,9 +59,9 @@ rjbdt train /path/to/fetch/output -o models/veto_bdt_aod.json --plot-dir plots/
 
 ### Training Parameters
 
-AOD also uses four track momentum inputs from the existing `track_pt`, `track_dr`
+Both AOD and DAOD use four track momentum inputs from the existing `track_pt`, `track_dr`
 and `track_pileup_score` arrays. See the [feature definitions](../../README.md#rjbdt-train---train-the-jet-level-veto-bdt).
-The DAOD models retain their original feature sets. To reproduce the selected AOD fit
+New DAOD fits use 14 inputs with width and 13 without. Older 10/9 model pairs remain supported. To reproduce the selected AOD fit
 without replacing the default model or report, run
 
 ```bash

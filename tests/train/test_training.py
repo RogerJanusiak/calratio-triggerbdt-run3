@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -118,10 +119,10 @@ def test_compute_training_weights_signal_dataset_background_rows_stay_flat():
 
 @pytest.mark.parametrize("daod", [False, True])
 def test_model_features_follow_input_format(monkeypatch, tmp_path, daod):
-    from calratiotriggerbdt.core.processing import AOD_FEATURES, FEATURES
+    from calratiotriggerbdt.core.processing import FEATURES
     from calratiotriggerbdt.train import training
 
-    df = pd.DataFrame({name: range(100) for name in dict.fromkeys(FEATURES + AOD_FEATURES)})
+    df = pd.DataFrame({name: range(100) for name in FEATURES})
     df["dsid"] = df["runNumber"] = df["mcEventWeight"] = 1
     df["eventNumber"] = range(100)
     df[LABEL] = df["is_signal"] = df.index % 2
@@ -130,8 +131,8 @@ def test_model_features_follow_input_format(monkeypatch, tmp_path, daod):
     model = training.train(tmp_path, tmp_path / "model.json", background_xsec=BACKGROUND_XSEC, daod=daod)
     assert "jet_timing" in model.feature_names
     assert ("jet_width" in model.feature_names) == daod
-    assert model.feature_names == (FEATURES if daod else AOD_FEATURES)
-    assert model.num_features() == (10 if daod else 13)
+    assert model.feature_names == [f for f in FEATURES if daod or f != "jet_width"]
+    assert model.num_features() == (14 if daod else 13)
 
     if daod:
         df["jet_width"] = float("nan")
@@ -193,3 +194,26 @@ def test_daod_pair_shares_training_split_and_scoring_delivery(tmp_path, monkeypa
     assert first.args[2] is second.args[2] is deliver.return_value
     assert first.kwargs["checkpoint_dir"] != second.kwargs["checkpoint_dir"]
     render.assert_called_once_with(primary, output, without_width=companion)
+
+
+@pytest.mark.parametrize("legacy", [True, False])
+def test_daod_feature_pair_validation(tmp_path, legacy):
+    import typer
+    import xgboost as xgb
+    from calratiotriggerbdt.core.processing import FEATURES, LEGACY_FEATURES
+    from calratiotriggerbdt.test.test import _validate_pair
+
+    def save(name, columns):
+        path = tmp_path / name
+        data = xgb.DMatrix(np.zeros((2, len(columns))), label=[0, 1], feature_names=columns)
+        xgb.train({}, data, num_boost_round=1).save_model(path)
+        return path
+
+    full = LEGACY_FEATURES if legacy else FEATURES
+    other = FEATURES if legacy else LEGACY_FEATURES
+    primary = save("full.json", full)
+    companion = save("reduced.json", [f for f in full if f != "jet_width"])
+    _validate_pair(primary, companion)
+    mixed = save("mixed.json", [f for f in other if f != "jet_width"])
+    with pytest.raises(typer.BadParameter, match="Unexpected features"):
+        _validate_pair(primary, mixed)

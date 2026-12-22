@@ -10,9 +10,11 @@ from calratiotriggerbdt.study import app
 
 def test_formats():
     import json
-    for fmt, count in [("aod", 9), ("daod", 10)]:
+    for fmt, count in [("aod", 13), ("daod", 14)]:
         result = CliRunner().invoke(app, ["capabilities", "--json", "--format", fmt])
-        assert len(json.loads(result.stdout)["features"]) == count
+        names = json.loads(result.stdout)["features"]
+        assert len(names) == count
+        assert names[-4:] == ["lead_frac", "soft_max", "cone05_pt", "soft_core"]
     assert "jet_width" in standard(True) and "jet_width" not in standard(False)
 
 
@@ -40,6 +42,10 @@ FEATURES = {"high": (["track_pileup_score"], lambda scores: ak.sum(scores > .5, 
     ak.to_parquet(frame, tmp_path / "training.parquet")
     training = fs.evaluate(ak.from_parquet(tmp_path / "training.parquet"))
     scored = fs.evaluate(flat)
+    np.testing.assert_allclose(scored["lead_frac"], [.05, np.nan])
+    np.testing.assert_allclose(scored["soft_max"], [.9, np.nan])
+    np.testing.assert_allclose(scored["cone05_pt"], [0., 0.])
+    np.testing.assert_allclose(scored["soft_core"], [.9, 0.])
     assert scored["high"].tolist() == [1, 0]
     assert np.isnan(scored["mean_track_score"][1])
     for name in fs.names:

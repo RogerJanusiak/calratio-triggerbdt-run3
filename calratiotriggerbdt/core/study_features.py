@@ -65,7 +65,9 @@ class FeatureSet:
             raise ValueError(f"Invalid feature selection {names}")
 
     def evaluate(self, data):
-        columns = track_features(data["track_pileup_score"], data["track_dr"])
+        columns = track_features(
+            data["jet_pt"], data["track_pt"], data["track_pileup_score"], data["track_dr"],
+        )
         names = set(data.fields if isinstance(data, ak.Array) else data)
         for name in self.standard:
             if name not in columns:

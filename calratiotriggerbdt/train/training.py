@@ -14,7 +14,7 @@ import pandas as pd
 import xgboost as xgb
 
 from calratiotriggerbdt.core.config import JZ2_DSID, without_width_path
-from calratiotriggerbdt.core.processing import AOD_FEATURES, FEATURES, LABEL, track_features, track_momentum_features
+from calratiotriggerbdt.core.processing import FEATURES, LABEL, track_features
 from calratiotriggerbdt.core.weighting import cross_section_weight, sum_of_weights_from_fetch_output, with_sum_of_weights
 
 logger = logging.getLogger(__name__)
@@ -58,7 +58,6 @@ def load_data(
     input_dir: Path,
     apply_gev_cut: bool = False,
     apply_calratio_cut: bool = False,
-    include_momentum: bool = False,
     feature_set=None,
 ) -> pd.DataFrame:
     files = sorted(input_dir.glob("*.parquet"))
@@ -82,9 +81,7 @@ def load_data(
     if feature_set:
         columns.update(feature_set.evaluate(data))
     else:
-        columns.update(track_features(data["track_pileup_score"], data["track_dr"]))
-    if include_momentum:
-        columns.update(track_momentum_features(
+        columns.update(track_features(
             data["jet_pt"], data["track_pt"], data["track_pileup_score"], data["track_dr"],
         ))
     df = pd.DataFrame({name: ak.to_numpy(values) for name, values in columns.items()})
@@ -227,7 +224,7 @@ def _run_training(
 ) -> dict[str, tuple[xgb.Booster, dict, Path]]:
     fs, selected = selection(feature_config, daod) if feature_config else (None, None)
     df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut,
-                   **({"feature_set": fs} if fs else {"include_momentum": not daod}))
+                   feature_set=fs)
     background_xsec = with_sum_of_weights(background_xsec, sum_of_weights_from_fetch_output(input_dir))
 
     df["weight"] = compute_training_weights(
@@ -264,7 +261,7 @@ def _run_training(
     if daod and not np.isfinite(train_df["jet_width"]).any():
         raise ValueError("DAOD training requires finite jet_width values. Check the fetch directory and --daod.")
     reduced = [name for name in FEATURES if name != "jet_width"]
-    variants = {"": (output_model, AOD_FEATURES)}
+    variants = {"": (output_model, reduced)}
     if selected:
         variants = {"": (output_model, selected)}
     elif daod:
