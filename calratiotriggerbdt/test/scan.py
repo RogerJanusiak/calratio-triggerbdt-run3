@@ -165,13 +165,13 @@ def _score_file(
 
     for rows in selected_batches(file, entries):
         any_rows = True
+        # Count fiducial signal and inclusive background before applying the seed.
+        if is_signal:
+            rows = rows[ak.any(llp_fiducial_mask(rows, config), axis=1)]
         weights = ak.to_numpy(rows["mcEventWeight"]).astype(np.float64)
         inclusive_count += len(rows)
         raw_sum_of_weights += weights.sum()
         inclusive_weight_sq += np.dot(weights, weights)
-        if is_signal:
-            has_fiducial_llp = ak.to_numpy(ak.any(llp_fiducial_mask(rows, config), axis=1))
-            rows = rows[has_fiducial_llp]
         if "passedPreselection" in rows.fields:
             # ServiceX may serialize boolean decisions as numeric 0/1 values.
             rows = rows[rows.passedPreselection == 1]
@@ -362,9 +362,9 @@ def run_scan(
         if on_dataset is not None and completed[name] == file_counts[name]:
             on_dataset(name)
 
-    for name, (dataset, _is_signal) in list(datasets.items()):
+    for name, (dataset, is_signal) in list(datasets.items()):
         if partial[name]["inclusive_count"] == 0:
-            status[dataset] = "No held-out events"
+            status[dataset] = "No fiducial held-out events" if is_signal else "No held-out events"
             del datasets[name]
 
     scan = _combine_datasets(config, score_cuts, datasets, partial, full_trigger=False)

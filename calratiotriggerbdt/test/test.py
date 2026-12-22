@@ -109,10 +109,7 @@ def test(
             config.output_dir = training_dir
         if checkpoint_dir is None:
             mode = "all" if all_events else "limited"
-            checkpoint_dir = Path(f"test_checkpoints_inclusive_{mode}")
-            legacy_dir = Path(f"results_checkpoints_inclusive_{mode}")
-            if not checkpoint_dir.exists() and legacy_dir.is_dir():
-                checkpoint_dir = legacy_dir
+            checkpoint_dir = Path(f"test_checkpoints_fiducial_{mode}")
         if not all_events:
             config = replace(
                 config,
