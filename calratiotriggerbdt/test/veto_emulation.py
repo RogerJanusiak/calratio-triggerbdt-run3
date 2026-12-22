@@ -3,7 +3,10 @@ import pandas as pd
 import xgboost as xgb
 
 from calratiotriggerbdt.core.config import DEFAULT_MODEL_PATH, DEFAULT_VETO_MODEL_PATH
-from calratiotriggerbdt.core.processing import FEATURES, build_jets, build_tracks, match_tracks_to_jets, score_tracks, track_features
+from calratiotriggerbdt.core.processing import (
+    build_jets, build_tracks, match_tracks_to_jets,
+    score_tracks, track_features,
+)
 
 track_model_path = DEFAULT_MODEL_PATH
 veto_model_path = DEFAULT_VETO_MODEL_PATH
@@ -26,6 +29,9 @@ def load_models():
 
 def score(sample):
     track_model, veto_bdt = load_models()
+    names = veto_bdt.feature_names
+    if not names:
+        raise ValueError("Veto model has no feature names. Rebuild it with rjbdt train.")
 
     jets = build_jets(sample)
     track_scores = score_tracks(sample, track_model)
@@ -37,10 +43,8 @@ def score(sample):
         "jet_timing": jets.timing,
         "jet_width": jets.width,
         "jet_emf": jets.emf,
-        **track_features(nearby_tracks.score, nearby_dR),
+        **track_features(jets.pt, nearby_tracks.pt, nearby_tracks.score, nearby_dR),
     }
-    # Older models without feature names used the full ten-column layout.
-    names = veto_bdt.feature_names or FEATURES
     features = pd.DataFrame({name: ak.to_numpy(ak.flatten(columns[name])) for name in names})
 
     bdt_scores_flat = veto_bdt.predict(xgb.DMatrix(features))

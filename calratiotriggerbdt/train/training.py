@@ -1,3 +1,5 @@
+import json
+from calratiotriggerbdt.core.study_features import VERSION, selection, digest, fingerprint, training_digest
 import contextlib
 import io
 import logging
@@ -56,6 +58,7 @@ def load_data(
     input_dir: Path,
     apply_gev_cut: bool = False,
     apply_calratio_cut: bool = False,
+    feature_set=None,
 ) -> pd.DataFrame:
     files = sorted(input_dir.glob("*.parquet"))
     if not files:
@@ -75,7 +78,12 @@ def load_data(
     fields = ["event_idx", "dsid", "is_signal", "runNumber", "eventNumber",
               "jet_pt", "jet_eta", "jet_timing", "jet_width", "jet_emf", "mcEventWeight", LABEL]
     columns = {name: data[name] for name in fields}
-    columns.update(track_features(data["track_pileup_score"], data["track_dr"]))
+    if feature_set:
+        columns.update(feature_set.evaluate(data))
+    else:
+        columns.update(track_features(
+            data["jet_pt"], data["track_pt"], data["track_pileup_score"], data["track_dr"],
+        ))
     df = pd.DataFrame({name: ak.to_numpy(values) for name, values in columns.items()})
 
     logger.info("Class counts:\n%s", df[LABEL].value_counts())
@@ -94,6 +102,8 @@ def train(
     luminosity_fb: float = 1.0,
     weight_background: bool = False,
     daod: bool = False,
+    model_seed: Optional[int] = None,
+    feature_config: Optional[Path] = None,
 ) -> xgb.Booster:
     log_buffer = io.StringIO()
     log_handler = logging.StreamHandler(log_buffer)
@@ -108,6 +118,7 @@ def train(
             runs = _run_training(
                 input_dir, output_model, apply_gev_cut, apply_calratio_cut,
                 background_xsec or {}, luminosity_fb, weight_background, daod=daod,
+                model_seed=model_seed, feature_config=feature_config,
             )
     finally:
         logger.removeHandler(log_handler)
@@ -142,6 +153,7 @@ def train(
             for name, fig in diagnostics.items():
                 plots_by_metric.setdefault(name, {})[prefix + name] = fig
             rows = [
+                ("Model seed", str(PARAMS["seed"] if model_seed is None else model_seed)),
                 ("Train rows", f"{report_context['n_train']:,}"),
                 ("Val rows", f"{report_context['n_val']:,}"),
                 ("Background weighted for training", str(weight_background)),
@@ -175,7 +187,7 @@ def train(
             for fig in figures.values():
                 plt.close(fig)
 
-    return runs["With jet width" if daod else ""][0]
+    return runs["With jet width" if daod and not feature_config else ""][0]
 
 
 def compute_training_weights(
@@ -207,8 +219,12 @@ def _run_training(
     luminosity_fb: float = 1.0,
     weight_background: bool = False,
     daod: bool = False,
+    model_seed: Optional[int] = None,
+    feature_config: Optional[Path] = None,
 ) -> dict[str, tuple[xgb.Booster, dict, Path]]:
-    df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut)
+    fs, selected = selection(feature_config, daod) if feature_config else (None, None)
+    df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut,
+                   feature_set=fs)
     background_xsec = with_sum_of_weights(background_xsec, sum_of_weights_from_fetch_output(input_dir))
 
     df["weight"] = compute_training_weights(
@@ -246,15 +262,18 @@ def _run_training(
         raise ValueError("DAOD training requires finite jet_width values. Check the fetch directory and --daod.")
     reduced = [name for name in FEATURES if name != "jet_width"]
     variants = {"": (output_model, reduced)}
-    if daod:
+    if selected:
+        variants = {"": (output_model, selected)}
+    elif daod:
         variants = {
             "With jet width": (output_model, FEATURES),
             "Without jet width": (without_width_path(output_model), reduced),
         }
+    seed = PARAMS["seed"] if model_seed is None else model_seed
     runs = {}
     for label, (path, features) in variants.items():
         logger.info("Training %s", path)
-        model, context = _fit_model(train_df, val_df, features)
+        model, context = _fit_model(train_df, val_df, features, seed=seed)
         for split, frame in (("train", train_df), ("val", val_df)):
             background = ~frame["is_signal"].astype(bool)
             jz2 = frame["dsid"] == JZ2_DSID
@@ -265,11 +284,26 @@ def _run_training(
     for model, _, path in runs.values():
         path.parent.mkdir(parents=True, exist_ok=True)
         model.save_model(str(path))
+        if fs:
+            def ids(frame):
+                keys = frame[["dsid", "runNumber", "eventNumber"]].drop_duplicates()
+                return fingerprint(keys.to_numpy().tolist())
+
+            meta = dict(protocol_version=VERSION, format="daod" if daod else "aod",
+                        features=selected, model_sha256=digest(path), module_sha256=fs.module_hash,
+                        training_digest=training_digest(input_dir), train_ids=ids(train_df),
+                        validation_ids=ids(val_df), params={**PARAMS, "seed": seed}, seed=seed,
+                        scale_pos_weight=float(context["scale_pos_weight"]),
+                        rounds=NUM_BOOST_ROUND, patience=EARLY_STOPPING_ROUNDS,
+                        weighted=weight_background, gev=apply_gev_cut, calratio=apply_calratio_cut,
+                        normalization=fingerprint([background_xsec, luminosity_fb]),
+                        xgboost=xgb.__version__)
+            path.with_suffix(".study.json").write_text(json.dumps(meta, indent=2))
         logger.info("Model saved to %s", path)
     return runs
 
 
-def _fit_model(train_df, val_df, features):
+def _fit_model(train_df, val_df, features, *, seed=None):
     logger.info("Training features: %s", ", ".join(features))
     X_train, y_train, w_train = train_df[features], train_df[LABEL], train_df["weight"]
     X_val, y_val, w_val = val_df[features], val_df[LABEL], val_df["eval_weight"]
@@ -285,6 +319,8 @@ def _fit_model(train_df, val_df, features):
         scale_pos_weight, sum_w.loc[0], sum_w.loc[1], counts.loc[0], counts.loc[1],
     )
     params = {**PARAMS, "scale_pos_weight": scale_pos_weight}
+    if seed is not None:
+        params["seed"] = seed
 
     evals_result: dict = {}
 

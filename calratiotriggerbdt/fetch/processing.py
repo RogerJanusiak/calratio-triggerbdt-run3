@@ -46,7 +46,7 @@ def transform_to_training(
     track_scores = score_tracks(chunk, model)
     tracks = build_tracks(chunk, track_scores)
     nearby_tracks, nearby_dR = match_tracks_to_jets(jets, tracks, config.track_jet_delta_r)
-    features = track_features(nearby_tracks.score, nearby_dR)
+    features = track_features(jets.pt, nearby_tracks.pt, nearby_tracks.score, nearby_dR)
     is_llp = compute_signal_label(chunk, jets, config, info)
     passes_gev = jets.pt >= config.jet_pt_min
     passes_calratio = compute_calratio_mask(jets, config)

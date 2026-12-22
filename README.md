@@ -94,7 +94,16 @@ Defaults to the fetch default output directory; pass a path to target a differen
 
 ## `rjbdt train` - train the jet-level veto BDT
 
-AOD training uses nine features including jet timing. For DAOD, use a separate fetch directory and the same DAOD dataset configuration throughout.
+The shared feature set has 14 inputs. AOD omits jet width and uses the remaining 13. The four track momentum inputs use
+tracks matched within ΔR < 0.4, track pT capped at 1000 GeV and the track pileup score s.
+`lead_frac` is the largest track pT divided by jet pT. `soft_max` is the maximum
+of pT × (1 − s). `cone05_pt` sums pT within ΔR < 0.05 and `soft_core` sums
+pT × (1 − s) within ΔR < 0.2. Jets without associated tracks have missing maxima and zero sums.
+The existing AOD parquet and scoring inputs already contain the required track and jet arrays.
+Scoring requires a model with saved feature names. Use `--model-seed 83` to reproduce
+the selected four-feature fit with the original event split.
+
+For DAOD, use a separate fetch directory and the same DAOD dataset configuration throughout.
 
 ```bash
 rjbdt fetch --daod -c daod.yaml --output-dir training_data/daod
@@ -103,7 +112,7 @@ rjbdt test --daod -c daod.yaml --training-dir training_data/daod
 rjbdt pages --daod
 ```
 
-Replace `daod.yaml` with your DAOD sample config. Fetch once for training. Both fits use the same events, weights and validation split. The training report pairs each diagnostic for the ten-feature model (`models/veto_bdt_daod.json`) and its nine-feature companion (`models/veto_bdt_daod_without_width.json`). If you set `train --output path/model.json`, use `test --model path/model.json`. Both commands derive `path/model_without_width.json` automatically.
+Replace `daod.yaml` with your DAOD sample config. Fetch once for training. Both fits use the same events, weights and validation split. The training report pairs each diagnostic for the 14-feature model (`models/veto_bdt_daod.json`) and its 13-feature companion (`models/veto_bdt_daod_without_width.json`). If you set `train --output path/model.json`, use `test --model path/model.json`. Both commands derive `path/model_without_width.json` automatically.
 
 Testing requests the scoring files once and scans them twice, with separate checkpoint subdirectories keyed by model name and content hash. Each ROC overlays both models. For each view, the table gives the best scanned signal efficiency at or below the current trigger’s background acceptance. The two cuts can differ, so check the achieved acceptances. The jet width effect is the efficiency with width minus the efficiency without it, in percentage points. This is a descriptive comparison on the scanned sample.
 

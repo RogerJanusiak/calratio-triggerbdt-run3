@@ -12,6 +12,7 @@ from calratiotriggerbdt.core.config import MISSING_JET_WIDTH, FetchConfig
 FEATURES = [
     "jet_pt", "jet_eta", "jet_timing", "jet_width", "jet_emf",
     "n_tracks", "min_track_score", "max_track_score", "mean_track_score", "min_track_dr",
+    "lead_frac", "soft_max", "cone05_pt", "soft_core",
 ]
 LABEL = "signal"
 
@@ -118,14 +119,23 @@ def match_tracks_to_jets(jets, tracks, dr_cut: float):
     return pairs["track"][near], dR[near]
 
 
-def track_features(scores, distances):
-    """Reduce the track axis; jets without tracks get NaN for the extrema and mean."""
+def track_features(jet_pt, track_pt, scores, distances):
+    """Reduce associated tracks per jet. Empty cones have zero sums and missing extrema."""
+    # Match the jet input precision used when selecting the four features.
+    jet_pt = ak.values_astype(jet_pt, np.float32)
+    pt = np.minimum(ak.values_astype(track_pt, np.float64), 1000.0)
+    weighted = pt * (1.0 - ak.values_astype(scores, np.float64))
+    leading = ak.fill_none(ak.max(pt, axis=-1), np.nan)
     return {
         "n_tracks": ak.num(distances, axis=-1),
         "min_track_score": ak.fill_none(ak.min(scores, axis=-1), np.nan),
         "max_track_score": ak.fill_none(ak.max(scores, axis=-1), np.nan),
         "mean_track_score": ak.fill_none(ak.mean(scores, axis=-1), np.nan),
         "min_track_dr": ak.fill_none(ak.min(distances, axis=-1), np.nan),
+        "lead_frac": leading / ak.where(jet_pt > 0, jet_pt, np.nan),
+        "soft_max": ak.fill_none(ak.max(weighted, axis=-1), np.nan),
+        "cone05_pt": ak.sum(pt[distances < 0.05], axis=-1),
+        "soft_core": ak.sum(weighted[distances < 0.2], axis=-1),
     }
 
 

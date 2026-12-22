@@ -152,7 +152,8 @@ def _validate_pair(primary, companion):
 
     from calratiotriggerbdt.core.processing import FEATURES
 
-    for path, expected in [(primary, FEATURES), (companion, [f for f in FEATURES if f != "jet_width"])]:
+    reduced = [name for name in FEATURES if name != "jet_width"]
+    for path, expected in [(primary, FEATURES), (companion, reduced)]:
         model = xgb.Booster()
         model.load_model(str(path))
         if model.feature_names != expected:

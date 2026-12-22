@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -130,7 +131,8 @@ def test_model_features_follow_input_format(monkeypatch, tmp_path, daod):
     model = training.train(tmp_path, tmp_path / "model.json", background_xsec=BACKGROUND_XSEC, daod=daod)
     assert "jet_timing" in model.feature_names
     assert ("jet_width" in model.feature_names) == daod
-    assert model.num_features() == (10 if daod else 9)
+    assert model.feature_names == [f for f in FEATURES if daod or f != "jet_width"]
+    assert model.num_features() == (14 if daod else 13)
 
     if daod:
         df["jet_width"] = float("nan")
@@ -192,3 +194,25 @@ def test_daod_pair_shares_training_split_and_scoring_delivery(tmp_path, monkeypa
     assert first.args[2] is second.args[2] is deliver.return_value
     assert first.kwargs["checkpoint_dir"] != second.kwargs["checkpoint_dir"]
     render.assert_called_once_with(primary, output, without_width=companion)
+
+
+def test_daod_feature_pair_validation(tmp_path):
+    import typer
+    import xgboost as xgb
+    from calratiotriggerbdt.core.processing import FEATURES
+    from calratiotriggerbdt.test.test import _validate_pair
+
+    def save(name, columns):
+        path = tmp_path / name
+        data = xgb.DMatrix(np.zeros((2, len(columns))), label=[0, 1], feature_names=columns)
+        xgb.train({}, data, num_boost_round=1).save_model(path)
+        return path
+
+    primary = save("full.json", FEATURES)
+    reduced = [f for f in FEATURES if f != "jet_width"]
+    companion = save("reduced.json", reduced)
+    _validate_pair(primary, companion)
+    with pytest.raises(typer.BadParameter, match="Unexpected features"):
+        _validate_pair(save("incomplete.json", FEATURES[:-1]), companion)
+    with pytest.raises(typer.BadParameter, match="Unexpected features"):
+        _validate_pair(primary, save("mismatched.json", reduced[:-1]))

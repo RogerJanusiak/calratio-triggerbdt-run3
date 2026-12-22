@@ -52,11 +52,21 @@ rjbdt train /path/to/fetch/output -o models/veto_bdt_aod.json --plot-dir plots/
 | `--report-path` | `-r` | `pages/run3_aod_train_report.html` | Where to write the training report. |
 | `--report`/`--no-report` | | `--report` (on) | Write the training report. On by default; pass `--no-report` to skip it. |
 | `--plot-dir` | | none | If set, also save the diagnostic plots for each model here as standalone PNGs. |
+| `--model-seed` | | 42 | Override the XGBoost seed without changing which events enter training or validation. |
 | `--gev-cut` | | off | Restrict training to jets passing the trigger's GEV cut (`passes_gev`). |
 | `--calratio-cut` | | off | Restrict training to jets passing the trigger's CalRatio cut (`passes_calratio`). |
 | `--verbose` | `-v` | warnings only | Increase logging: `-v` for INFO, `-vv` for DEBUG (independent of what the report captures - the report always gets the full INFO-level log regardless of this flag). |
 
 ### Training Parameters
+
+Both AOD and DAOD use four track momentum inputs from the existing `track_pt`, `track_dr`
+and `track_pileup_score` arrays. See the [feature definitions](../../README.md#rjbdt-train---train-the-jet-level-veto-bdt).
+DAOD requires 14 inputs with width and 13 without. To reproduce the selected AOD fit
+without replacing the default model or report, run
+
+```bash
+rjbdt train --model-seed 83 --version 1.4.0 -o models/veto_bdt_aod-1.4.0.json -r pages/run3_aod_train_report-1.4.0.html
+```
 
 Features - `jet_pt`, `jet_eta`, `jet_timing`, `jet_width` (only with `--daod`), `jet_emf` (jet kinematics + calorimeter shower-shape moments) plus `n_tracks`, `min_track_score`, `max_track_score`, `mean_track_score`, `min_track_dr` (derived from the jagged `track_pileup_score`/`track_dr` columns per jet; a jet with no nearby tracks gets `NaN` for the four score/dr features, which XGBoost handles natively as a missing value rather than a fabricated finite number) - label (`signal`), the random train/val split (`VAL_FRAC=0.2`), sample size (2,000,000, applied to the train split only - see "Train/val split" below), eval metric (`auc`), boosting rounds (1000), early stopping (20 rounds), and XGBoost hyperparameters (`learning_rate=0.1`, `max_depth=6`, `subsample=0.8`, `colsample_bytree=0.8`) are fixed as module-level constants at the top of `training.py`. Edit those constants directly to change how training runs.
 
