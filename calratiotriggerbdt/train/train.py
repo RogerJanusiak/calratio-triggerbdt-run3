@@ -77,6 +77,7 @@ def train(
         "unweighted). Validation is always cross-section-weighted "
         "regardless of this setting.",
     ),
+    feature_config: Optional[Path] = typer.Option(None, "--feature-config", exists=True),
     model_seed: Optional[int] = typer.Option(
         None, "--model-seed", min=0, help="XGBoost seed. The event split stays fixed.",
     ),
@@ -88,6 +89,8 @@ def train(
     ),
 ):
     set_logging(verbosity)
+    if feature_config and output is None:
+        raise typer.BadParameter("Specify --output for study models")
     output = output or (DEFAULT_DAOD_MODEL_PATH if daod else DEFAULT_VETO_MODEL_PATH)
     report_path = report_path or report_path_for("train", daod)
 
@@ -112,6 +115,7 @@ def train(
             weight_background=weight_background,
             daod=daod,
             **({"model_seed": model_seed} if model_seed is not None else {}),
+            **({"feature_config": feature_config} if feature_config else {}),
         )
 
 if __name__ == "__main__":

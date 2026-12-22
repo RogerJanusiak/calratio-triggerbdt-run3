@@ -1,3 +1,5 @@
+import json
+from calratiotriggerbdt.core.study_features import VERSION, selection, digest, fingerprint, training_digest
 import contextlib
 import io
 import logging
@@ -57,6 +59,7 @@ def load_data(
     apply_gev_cut: bool = False,
     apply_calratio_cut: bool = False,
     include_momentum: bool = False,
+    feature_set=None,
 ) -> pd.DataFrame:
     files = sorted(input_dir.glob("*.parquet"))
     if not files:
@@ -76,7 +79,10 @@ def load_data(
     fields = ["event_idx", "dsid", "is_signal", "runNumber", "eventNumber",
               "jet_pt", "jet_eta", "jet_timing", "jet_width", "jet_emf", "mcEventWeight", LABEL]
     columns = {name: data[name] for name in fields}
-    columns.update(track_features(data["track_pileup_score"], data["track_dr"]))
+    if feature_set:
+        columns.update(feature_set.evaluate(data))
+    else:
+        columns.update(track_features(data["track_pileup_score"], data["track_dr"]))
     if include_momentum:
         columns.update(track_momentum_features(
             data["jet_pt"], data["track_pt"], data["track_pileup_score"], data["track_dr"],
@@ -100,6 +106,7 @@ def train(
     weight_background: bool = False,
     daod: bool = False,
     model_seed: Optional[int] = None,
+    feature_config: Optional[Path] = None,
 ) -> xgb.Booster:
     log_buffer = io.StringIO()
     log_handler = logging.StreamHandler(log_buffer)
@@ -114,7 +121,7 @@ def train(
             runs = _run_training(
                 input_dir, output_model, apply_gev_cut, apply_calratio_cut,
                 background_xsec or {}, luminosity_fb, weight_background, daod=daod,
-                model_seed=model_seed,
+                model_seed=model_seed, feature_config=feature_config,
             )
     finally:
         logger.removeHandler(log_handler)
@@ -183,7 +190,7 @@ def train(
             for fig in figures.values():
                 plt.close(fig)
 
-    return runs["With jet width" if daod else ""][0]
+    return runs["With jet width" if daod and not feature_config else ""][0]
 
 
 def compute_training_weights(
@@ -216,9 +223,11 @@ def _run_training(
     weight_background: bool = False,
     daod: bool = False,
     model_seed: Optional[int] = None,
+    feature_config: Optional[Path] = None,
 ) -> dict[str, tuple[xgb.Booster, dict, Path]]:
+    fs, selected = selection(feature_config, daod) if feature_config else (None, None)
     df = load_data(input_dir, apply_gev_cut=apply_gev_cut, apply_calratio_cut=apply_calratio_cut,
-                   include_momentum=not daod)
+                   **({"feature_set": fs} if fs else {"include_momentum": not daod}))
     background_xsec = with_sum_of_weights(background_xsec, sum_of_weights_from_fetch_output(input_dir))
 
     df["weight"] = compute_training_weights(
@@ -256,7 +265,9 @@ def _run_training(
         raise ValueError("DAOD training requires finite jet_width values. Check the fetch directory and --daod.")
     reduced = [name for name in FEATURES if name != "jet_width"]
     variants = {"": (output_model, AOD_FEATURES)}
-    if daod:
+    if selected:
+        variants = {"": (output_model, selected)}
+    elif daod:
         variants = {
             "With jet width": (output_model, FEATURES),
             "Without jet width": (without_width_path(output_model), reduced),
@@ -276,6 +287,21 @@ def _run_training(
     for model, _, path in runs.values():
         path.parent.mkdir(parents=True, exist_ok=True)
         model.save_model(str(path))
+        if fs:
+            def ids(frame):
+                keys = frame[["dsid", "runNumber", "eventNumber"]].drop_duplicates()
+                return fingerprint(keys.to_numpy().tolist())
+
+            meta = dict(protocol_version=VERSION, format="daod" if daod else "aod",
+                        features=selected, model_sha256=digest(path), module_sha256=fs.module_hash,
+                        training_digest=training_digest(input_dir), train_ids=ids(train_df),
+                        validation_ids=ids(val_df), params={**PARAMS, "seed": seed}, seed=seed,
+                        scale_pos_weight=float(context["scale_pos_weight"]),
+                        rounds=NUM_BOOST_ROUND, patience=EARLY_STOPPING_ROUNDS,
+                        weighted=weight_background, gev=apply_gev_cut, calratio=apply_calratio_cut,
+                        normalization=fingerprint([background_xsec, luminosity_fb]),
+                        xgboost=xgb.__version__)
+            path.with_suffix(".study.json").write_text(json.dumps(meta, indent=2))
         logger.info("Model saved to %s", path)
     return runs
 
