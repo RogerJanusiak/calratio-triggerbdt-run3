@@ -54,7 +54,8 @@ INPUT_CONTAINERS: dict[str, InputContainers] = {
 }
 INPUT_FORMATS = tuple(INPUT_CONTAINERS)
 DEFAULT_INPUT_FORMAT = "aod"
-DEFAULT_AOD_TRIGGER = "HLT_j0_L1jJ160"
+L1_SEEDS = ("L1_jJ160", "L1_eTAU40HT", "L1_eTAU60HM")
+DEFAULT_TRIGGER = " OR ".join(L1_SEEDS)
 MISSING_JET_WIDTH = -999.0
 
 
@@ -76,7 +77,7 @@ class FetchConfig:
     background: list[str] = field(default_factory=list)
 
     input_format: str = DEFAULT_INPUT_FORMAT
-    trigger: Optional[str] = DEFAULT_AOD_TRIGGER
+    trigger: Optional[str] = DEFAULT_TRIGGER
     jet_container: Optional[str] = None
     jet_pt_min: float = 30.0
     calratio_log_ratio_cut: float = 1.2
@@ -114,8 +115,6 @@ class FetchConfig:
 
     @property
     def active_trigger(self) -> Optional[str]:
-        if self.input_format == "daod" and self.trigger == DEFAULT_AOD_TRIGGER:
-            return "L1_jJ160"
         return self.trigger or None
 
     def datasets(self) -> list[tuple[str, bool]]:

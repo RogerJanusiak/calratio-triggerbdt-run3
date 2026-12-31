@@ -8,7 +8,7 @@ dynamic = ["version"]
 requires-python = ">=3.10"
 dependencies = [
     "typer",
-    "servicex @ git+https://github.com/RogerJanusiak/ServiceX_frontend.git@efb9a33598f84c16c6b8d4c0f9bd47747c156cea",
+    "servicex>=3.3.1,<4",
     "servicex_analysis_utils",
     "func_adl_servicex_xaodr25",
     "uproot",

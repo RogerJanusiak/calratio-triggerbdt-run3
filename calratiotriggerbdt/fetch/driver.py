@@ -72,8 +72,14 @@ def run_fetch(dataset: str, files, info: DatasetInfo, config: FetchConfig, outpu
         reserved_events.extend(zip(chunk["runNumber"].to_list(), chunk["eventNumber"].to_list()))
         sum_weight_total += chunk_weight_sum(chunk)
 
-        rows = transform_to_training(chunk, model, config, info, event_offset)
+        # Reserve IDs and generator weights before selecting training inputs.
+        offset = event_offset
         event_offset += len(chunk)
+        if config.active_trigger:
+            chunk = chunk[chunk.passedPreselection == 1]
+        if not len(chunk):
+            continue
+        rows = transform_to_training(chunk, model, config, info, offset)
         if len(rows) == 0:
             continue
         data_queue.append(rows)

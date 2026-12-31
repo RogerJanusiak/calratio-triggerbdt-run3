@@ -156,6 +156,8 @@ def test_fiducial_signal_failing_preselection_is_only_in_full_denominator(flag_d
     for full in (True, False):
         view = _combine_datasets(FetchConfig(signal=[dataset]), _SCORE_CUTS, {"s": (dataset, True)},
                                  {"s": counts}, full_trigger=full)
+        assert view["event_only_trigger"]
+        assert view["preselection_trigger"] == "L1_jJ160 OR L1_eTAU40HT OR L1_eTAU60HM"
         for key in ("veto_signal", "current_trigger_signal"):
             assert np.allclose(view[key].efficiency()[0], 0.75 if full else 1.0)
 
@@ -286,11 +288,13 @@ def models(tmp_path, monkeypatch):
     return paths
 
 
-@pytest.mark.parametrize("kind", ["track", "veto", "trigger", "split"])
+@pytest.mark.parametrize("kind", ["track", "veto", "trigger", "single_seed", "split"])
 def test_incompatible_scan_rejected_before_restore(tmp_path, models, kind):
     from calratiotriggerbdt.test import checkpoint, queries
 
     config = _stub_config(1)
+    if kind == "single_seed":
+        config.trigger = "L1_jJ160"
     name = queries.dataset_name(1, "mH1_mS1_ct1", config.input_format)
     delivered = {name: ["f"]}
     with patch("calratiotriggerbdt.test.scan.heldout_files", return_value=[("f", None)]) as files, \
@@ -300,8 +304,8 @@ def test_incompatible_scan_rejected_before_restore(tmp_path, models, kind):
         if kind in models:
             models[kind].write_bytes(b"replacement")
             field = f"{kind}_model_sha256"
-        elif kind == "trigger":
-            config.trigger = None
+        elif kind in ("trigger", "single_seed"):
+            config.trigger = None if kind == "trigger" else FetchConfig().active_trigger
             field = "scoring_settings"
         else:
             files.return_value = [("f", [1])]

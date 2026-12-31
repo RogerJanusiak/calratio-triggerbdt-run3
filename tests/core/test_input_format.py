@@ -1,6 +1,6 @@
 import pytest
 
-from calratiotriggerbdt.core.config import FetchConfig
+from calratiotriggerbdt.core.config import DEFAULT_TRIGGER, L1_SEEDS, FetchConfig
 
 
 def test_default_is_aod():
@@ -25,9 +25,9 @@ def test_bad_format():
 
 
 def test_trigger_defaults_and_opt_out():
-    assert FetchConfig(input_format="daod").active_trigger == "L1_jJ160"
+    assert FetchConfig(input_format="daod").active_trigger == DEFAULT_TRIGGER
     assert FetchConfig(input_format="daod", trigger=None).active_trigger is None
-    assert FetchConfig(input_format="aod").active_trigger == "HLT_j0_L1jJ160"
+    assert FetchConfig(input_format="aod").active_trigger == DEFAULT_TRIGGER
     assert FetchConfig(input_format="aod", trigger=None).active_trigger is None
 
 
@@ -41,23 +41,46 @@ def test_queries_build_for_both_formats():
             fetch = build_query(cfg, sig).generate_selection_string()
             score = get_full_query(cfg, sig).generate_selection_string()
             for query in (fetch, score):
-                # One TopLevelEvent projection and one output dictionary.
-                assert query.count("(call Select ") == 2
-                assert cfg.active_trigger in query
-                assert ("tdt_chain_fired" in query) == (fmt == "daod")
-                assert ("tdt_jet_passed" in query) == (fmt == "aod")
-            assert "passedPreselection" in score
+                assert "(call Where " not in query
+                assert "tdt_jet_passed" not in query
+                assert "HLT_j0_L1jJ160" not in query
+                for seed in L1_SEEDS:
+                    assert f"(call tdt_chain_fired '{seed}')" in query
+                    assert query.count(f"'{seed}'") == 2  # decision and output branch
+                assert "'passedPreselection'" in query
+                assert cfg.containers.jets in query
+                assert cfg.containers.tracks in query
+                assert ("'llp_Lxy'" in query) == sig
+
+
+def test_all_seed_combinations(monkeypatch):
+    from itertools import product
+    from calratiotriggerbdt.core import events
+
+    class Stream(list):
+        def Select(self, project):
+            return Stream(map(project, self))
+
+    decisions = dict.fromkeys(("L1_jJ160", "L1_eTAU40HT", "L1_eTAU60HM"), False)
+    monkeypatch.setattr(events, "FuncADLQueryPHYS", lambda: Stream([object()]))
+    monkeypatch.setattr(events, "tdt_chain_fired", decisions.__getitem__)
+    for bits in product([False, True], repeat=3):
+        decisions.update(zip(decisions, bits))
+        row, = events.event_decisions(FetchConfig())
+        assert (row["jj"], row["tau40"], row["tau60"]) == bits
+        assert row["passed"] == any(bits)
 
 
 @pytest.mark.parametrize("is_signal", [True, False])
-def test_daod_scoring_gates_objects_without_dropping_events(is_signal):
+@pytest.mark.parametrize("fmt", ["daod", "aod"])
+def test_scoring_gates_objects_without_dropping_events(is_signal, fmt):
     from calratiotriggerbdt.test.queries import get_full_query
 
-    cfg = FetchConfig(input_format="daod")
+    cfg = FetchConfig(input_format=fmt)
     selection = get_full_query(cfg, is_signal).generate_selection_string()
     assert "(call Where " not in selection  # no top-level event filter
     # L1 gates jets, tracks and truth jets, but never the signal LLP collection.
-    assert selection.count("(call tdt_chain_fired ") == 4
+    assert selection.count("(subscript d 'passed')") == 4
     if is_signal:
         assert "(lambda (list t) (== (call (attr t 'absPdgId')) 35))" in selection
         for field in ("llp_pt", "llp_eta", "llp_phi", "llp_Lxy"):
@@ -98,7 +121,7 @@ def test_daod_selects_offline_samples():
     from calratiotriggerbdt.core.config import load_study_config
 
     config = load_study_config(None, True)
-    assert config.active_trigger == "L1_jJ160"
+    assert config.active_trigger == DEFAULT_TRIGGER
     assert config.signal and config.background
     assert all(".deriv.DAOD_LLP1." in did for did, _ in config.datasets())
     assert [did.split("_jj_")[1].split(".")[0] for did in config.background] == ["JZ2", "JZ3", "JZ4"]
@@ -141,7 +164,6 @@ def test_only_fetch_allows_no_trigger(fmt, is_signal):
 
     cfg = FetchConfig(input_format=fmt, trigger=None)
     selection = build_query(cfg, is_signal).generate_selection_string()
-    assert selection.count("(call Select ") == 2
     assert "tdt_jet_passed" not in selection
     assert "tdt_chain_fired" not in selection
 
