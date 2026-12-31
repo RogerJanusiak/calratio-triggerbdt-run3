@@ -12,7 +12,7 @@ DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[3]
     / "calratio-trackbdt-run3/models/track_pileup_xgb.json"
 )
-DEFAULT_OUTPUT_DIR = Path("training_data/l1_or")
+DEFAULT_OUTPUT_DIR = Path("training_data")
 DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "samples.yaml"
 DEFAULT_DAOD_CONFIG_FILE = DEFAULT_CONFIG_FILE.with_name("samples_daod.yaml")
 DEFAULT_VETO_MODEL_PATH = Path("models/veto_bdt_aod.json")
