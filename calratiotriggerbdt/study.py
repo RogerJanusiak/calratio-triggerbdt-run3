@@ -47,7 +47,7 @@ def inspect_cache(config, training, cache, version, smoke):
         directory = cache / record["request_id"]
         files = sorted(directory.glob("_*.root"))
         listed = set(map(Path, record.get("file_list") or []))
-        expected = len(config.file_lists.get(did, [])) or record.get("files_total") or record.get("files")
+        expected = record.get("files_total") or record.get("files")
         if (record["status"] != "COMPLETE" or set(files) != listed or
                 len(files) != expected or not files):
             issues.append(f"{info.tag}: {len(files)} local / {expected} expected, {record['status']}")

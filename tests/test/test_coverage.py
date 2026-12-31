@@ -51,8 +51,6 @@ def _run_with_delivery(monkeypatch, *, skip_reason=None, all_events=False):
     config = FetchConfig(
         signal=[signal], background=[background, missing], num_files=1,
         num_files_overrides={background: 4, missing: 2},
-        file_lists={signal: ['sig.root'], background: ['bg1.root', 'bg2.root', 'bg3.root', 'bg4.root'],
-                    missing: ['missing1.root', 'missing2.root']},
         background_xsec={801167: dict(cross_section_pb=1., filter_efficiency=1.)},
     )
     delivered = {dataset_name(1, 'mH125_mS55_ct1', 'aod'): ['sig.root'],

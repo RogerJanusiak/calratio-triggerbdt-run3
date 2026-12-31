@@ -203,7 +203,7 @@ def dataset_name(index: int, tag: str, input_format: str) -> str:
 
 
 def scoring_file_limit(config: FetchConfig, dataset: str, all_events: bool):
-    """Only limited runs apply file caps. Pinned URLs belong to training."""
+    """Only limited runs apply file caps."""
     return None if all_events else config.num_files_for(dataset)
 
 

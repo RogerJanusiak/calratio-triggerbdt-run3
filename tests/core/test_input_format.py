@@ -94,18 +94,16 @@ def test_aod_has_no_truth_jet_container_so_the_stream_is_always_empty():
     assert c.truth_jet_pt_floor > 1e20  # no jet can pass, so truth_jet_pt is []
 
 
-def test_daod_selects_offline_samples_without_aod_file_lists():
+def test_daod_selects_offline_samples():
     from calratiotriggerbdt.core.config import load_study_config
 
     config = load_study_config(None, True)
     assert config.active_trigger == "L1_jJ160"
     assert config.signal and config.background
     assert all(".deriv.DAOD_LLP1." in did for did, _ in config.datasets())
-    assert not config.file_lists
-    assert [did.split("_jj_")[1].split(".")[0] for did in config.background] == ["JZ2", "JZ3"]
-    assert set(config.background_xsec) == {801167, 801168}
+    assert [did.split("_jj_")[1].split(".")[0] for did in config.background] == ["JZ2", "JZ3", "JZ4"]
+    assert set(config.background_xsec) == {801167, 801168, 801169}
     assert set(config.num_files_overrides) <= set(config.signal + config.background)
-    assert load_study_config(None, False).file_lists
 
 
 def test_daod_matches_aod_signal_points_and_background_slices():
@@ -113,7 +111,9 @@ def test_daod_matches_aod_signal_points_and_background_slices():
 
     aod = load_study_config(None, False)
     daod = load_study_config(None, True)
-    assert all("_s4159_" in did for did in daod.signal)
+    assert all("_s4159_" in did or "_s4369_r17072_" in did for did in daod.signal)
+    assert daod.background_xsec[801169] == aod.background_xsec[801169]
+    assert daod.num_files_for(daod.background[-1]) == 1
     assert len({parse_dataset(did, True).tag for did in daod.signal}) == 14
     assert [(parse_dataset(did, sig).tag, sig) for did, sig in daod.datasets()] == [
         (parse_dataset(did, sig).tag, sig) for did, sig in aod.datasets()
