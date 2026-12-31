@@ -106,19 +106,22 @@ def test_daod_selects_offline_samples():
     assert set(config.num_files_overrides) <= set(config.signal + config.background)
 
 
-def test_daod_matches_aod_signal_points_and_background_slices():
+def test_daod_skips_empty_signal_and_keeps_aod_background_slices():
     from calratiotriggerbdt.core.config import load_study_config, parse_dataset
 
     aod = load_study_config(None, False)
     daod = load_study_config(None, True)
-    assert all("_s4159_" in did or "_s4369_r17072_" in did for did in daod.signal)
+    assert all("_s4369_r17072_" in did for did in daod.signal)
     assert daod.background_xsec[801169] == aod.background_xsec[801169]
-    for config in (aod, daod):
+    for config, count in ((aod, 14), (daod, 13)):
         assert config.max_events == 10_000
-        assert [config.num_files_for(did) for did, _ in config.datasets()] == [1] * 14 + [12, 4, 1]
-    assert len({parse_dataset(did, True).tag for did in daod.signal}) == 14
-    assert [(parse_dataset(did, sig).tag, sig) for did, sig in daod.datasets()] == [
-        (parse_dataset(did, sig).tag, sig) for did, sig in aod.datasets()
+        assert [config.num_files_for(did) for did, _ in config.datasets()] == [1] * count + [12, 4, 1]
+    aod_tags = [parse_dataset(did, True).tag for did in aod.signal]
+    assert len(set(aod_tags)) == 14
+    aod_tags.remove("mH125_mS35_ct2630")
+    assert [parse_dataset(did, True).tag for did in daod.signal] == aod_tags
+    assert [parse_dataset(did, False).tag for did in daod.background] == [
+        parse_dataset(did, False).tag for did in aod.background
     ]
 
 

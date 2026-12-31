@@ -74,7 +74,7 @@ For AODs the query is also restricted to the `HLT_j0_L1jJ160` trigger (`trigger:
 
 With `--daod`, fetch and test require the recorded `L1_jJ160` event decision by default. Fetch skips failed events. Test keeps event metadata and signal LLP truth even when L1 fails. Only passing events supply jets, tracks and truth jets. Refresh DAOD signal scoring inputs and checkpoints generated with the old L1 filter before evaluating full-trigger efficiency, including for cached study exports. All offline jets in passing events remain eligible without HLT matching. Fetch alone supports `trigger: null`. Test requires a trigger for both input formats. Use fresh fetch outputs and scoring checkpoints when switching from unfiltered DAOD samples.
 
-Fetch, train and test use `core/samples.yaml` for AOD and `core/samples_daod.yaml` for DAOD. Both lists cover the same 14 signal points and JZ2–JZ4 in the same order. DAOD uses one dataset per signal point. Pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.
+Fetch, train and test use `core/samples.yaml` for AOD and `core/samples_daod.yaml` for DAOD. AOD covers 14 signal points. DAOD covers 13 because the DAOD_LLP1 containers for DSID 537567 (`mH125_mS35_ct2630`) are empty. Both formats include JZ2–JZ4. Pass `--config` to override. See `rjbdt fetch --help` for options like `--output-dir`, `--max-events`, `--num-files`, and `--only`.
 
 By default, fetch reads up to 10,000 events per dataset before the training/validation split. This counts events after the ServiceX trigger selection. The configured files can yield fewer events. Use `--max-events N` for a smaller sample. Fetch skips existing datasets, so use a fresh `--output-dir` when rebuilding an older sample.
 
@@ -133,7 +133,7 @@ rjbdt test
 rjbdt test --limited-events
 ```
 
-Fetch and scoring use Rucio dataset IDs for both formats. Both formats request one file per signal dataset, 12 for JZ2, four for JZ3 and one for JZ4 by default (31 files total). The specific files can vary between requests. `rjbdt test` requests each full Rucio dataset by its `scope:name` identifier, including files used by fetch. Only `--limited-events` applies file limits, scaled by `--num-files-multiplier` (default 3). The report shows an unknown requested count for uncapped Rucio datasets.
+Fetch and scoring use Rucio dataset IDs for both formats. Both formats request one file per signal dataset, 12 for JZ2, four for JZ3 and one for JZ4 by default (31 files for AOD and 30 for DAOD). The specific files can vary between requests. `rjbdt test` requests each full Rucio dataset by its `scope:name` identifier, including files used by fetch. Only `--limited-events` applies file limits, scaled by `--num-files-multiplier` (default 3). The report shows an unknown requested count for uncapped Rucio datasets.
 
 Running `rjbdt test` uses all held-out events by default. The full-trigger ROC counts each held-out signal event with at least one fiducial LLP once, including events failing the seed. Its background denominator includes all held-out background events. The after-preselection ROC additionally requires the seed for both classes. Both use the same passing events and show the current trigger.
 
