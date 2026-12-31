@@ -107,6 +107,12 @@ def test(
         config = load_study_config(config_file, daod)
         if training_dir is not None:
             config.output_dir = training_dir
+        if checkpoint_dir is None:
+            mode = "all" if all_events else "limited"
+            checkpoint_dir = Path(f"test_checkpoints_inclusive_{mode}")
+            legacy_dir = Path(f"results_checkpoints_inclusive_{mode}")
+            if not checkpoint_dir.exists() and legacy_dir.is_dir():
+                checkpoint_dir = legacy_dir
         if not all_events:
             config = replace(
                 config,
@@ -121,19 +127,15 @@ def test(
         if fetch_only:
             return
 
-        from calratiotriggerbdt.test.checkpoint import default_directory
-
         scans = []
         for path in models:
             veto_emulation.veto_model_path = path
             veto_emulation._veto_bdt = None
-            model_dir = ""
+            directory = checkpoint_dir
             if daod:
                 # Retraining at the same path must not silently reuse old scores.
                 digest = sha256(path.read_bytes()).hexdigest()
-                model_dir = f"{path.stem}-{digest}"
-            directory = (default_directory(all_events, model_dir) if checkpoint_dir is None
-                         else checkpoint_dir / model_dir)
+                directory = checkpoint_dir / f"{path.stem}-{digest}"
             print(f"Scoring {path}")
             scans.append(_scan_with_progress(
                 config, delivered, all_events, workers, directory, resume,

@@ -9,26 +9,6 @@ import numpy as np
 from calratiotriggerbdt.test.utils import WeightedCounter
 
 MANIFEST_NAME = "scan_manifest.json"
-INCLUSIVE_SCHEMA = 4
-
-
-def default_directory(all_events: bool, model_dir: str = "") -> Path:
-    mode = "all" if all_events else "limited"
-    root = Path(f"test_checkpoints_inclusive_{mode}")
-    legacy = Path(f"results_checkpoints_inclusive_{mode}")
-    if not root.exists() and legacy.is_dir():
-        root = legacy
-    directory = root / model_dir
-    current = directory / f"schema_{INCLUSIVE_SCHEMA}"
-    if current.is_dir():
-        return current
-    try:
-        manifest = json.loads((directory / MANIFEST_NAME).read_text(encoding="utf-8"))
-    except (FileNotFoundError, ValueError):
-        # check_manifest handles missing or invalid manifests before loading scores.
-        return directory
-    schema = manifest.get("inclusive_schema") if isinstance(manifest, dict) else None
-    return current if type(schema) is int and schema < INCLUSIVE_SCHEMA else directory
 
 
 class ManifestMismatch(RuntimeError):
@@ -50,7 +30,7 @@ def manifest_for(
     *, track_model, scoring_settings
 ) -> dict:
     manifest = {
-        "inclusive_schema": INCLUSIVE_SCHEMA,
+        "inclusive_schema": 4,
         "track_model": str(track_model),
         "track_model_sha256": sha256(Path(track_model).read_bytes()).hexdigest(),
         "veto_model_sha256": sha256(Path(veto_model).read_bytes()).hexdigest(),

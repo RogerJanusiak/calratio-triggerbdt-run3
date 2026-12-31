@@ -97,23 +97,6 @@ def _manifest(tmp_path, **over):
     return checkpoint.manifest_for(**base)
 
 
-@pytest.mark.parametrize("all_events,mode,model", [(True, "all", ""), (False, "limited", "model-hash")])
-def test_default_directory_preserves_old_schema(tmp_path, monkeypatch, all_events, mode, model):
-    monkeypatch.chdir(tmp_path)
-    root = tmp_path / f"test_checkpoints_inclusive_{mode}" / model
-    assert checkpoint.default_directory(all_events, model).resolve() == root
-    manifest = _manifest(tmp_path, all_events=all_events)
-    old = dict(manifest, inclusive_schema=3)
-    checkpoint.check_manifest(root, old)
-    with pytest.raises(checkpoint.ManifestMismatch, match="inclusive_schema"):
-        checkpoint.check_manifest(root, manifest)
-    fresh = checkpoint.default_directory(all_events, model)
-    assert fresh.resolve() == root / "schema_4"
-    checkpoint.check_manifest(fresh, manifest)
-    assert checkpoint.default_directory(all_events, model) == fresh
-    checkpoint.check_manifest(root, old)
-
-
 def test_manifest_is_written_on_first_use_then_accepted(tmp_path):
     checkpoint.check_manifest(tmp_path, _manifest(tmp_path))
     checkpoint.check_manifest(tmp_path, _manifest(tmp_path))  # must not raise
