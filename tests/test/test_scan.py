@@ -156,6 +156,8 @@ def test_fiducial_signal_failing_preselection_is_only_in_full_denominator(flag_d
     for full in (True, False):
         view = _combine_datasets(FetchConfig(signal=[dataset]), _SCORE_CUTS, {"s": (dataset, True)},
                                  {"s": counts}, full_trigger=full)
+        assert view["event_only_trigger"]
+        assert view["preselection_trigger"] == "L1_jJ160 OR L1_eTAU40HT OR L1_eTAU60HM"
         for key in ("veto_signal", "current_trigger_signal"):
             assert np.allclose(view[key].efficiency()[0], 0.75 if full else 1.0)
 

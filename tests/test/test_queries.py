@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from calratiotriggerbdt.core.config import FetchConfig, load_study_config
+from calratiotriggerbdt.core.config import L1_SEEDS, FetchConfig, load_study_config
 from calratiotriggerbdt.fetch.query import build_sample
 import calratiotriggerbdt.test.queries as queries
 
@@ -28,8 +28,9 @@ def test_legacy_scoring_files_use_fallback_only_for_missing_efficiencies(tmp_pat
     assert [s.Dataset.dataset for s in samples] == ["user.test:unknown"]
     assert samples[0].Dataset.num_files is None
     selection = samples[0].Query.generate_selection_string()
-    for expected in (cfg.active_trigger, cfg.containers.jets, "mcEventWeight", "tdt_jet_passed", "30.0"):
+    for expected in (*L1_SEEDS, "mcEventWeight", "tdt_chain_fired"):
         assert expected in selection
+    assert "tdt_jet_passed" not in selection
     assert deliver.call_args.kwargs["fail_if_incomplete"]
 
 

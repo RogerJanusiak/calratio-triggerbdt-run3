@@ -66,8 +66,8 @@ def test_write_fetch_metadata_writes_expected_json(tmp_path):
 
 
 def test_run_fetch_aggregates_across_chunks_and_writes_output(monkeypatch, tmp_path):
-    raw_chunk_1 = ak.Array({"runNumber": [1]*3, "eventNumber": [1, 2, 3]})  # length 3
-    raw_chunk_2 = ak.Array({"runNumber": [1]*2, "eventNumber": [4, 5]})  # length 2
+    raw_chunk_1 = ak.Array(dict(runNumber=[1]*3, eventNumber=[1, 2, 3], passedPreselection=[1, 0, 1]))
+    raw_chunk_2 = ak.Array(dict(runNumber=[1]*2, eventNumber=[4, 5], passedPreselection=[0, 1]))
 
     def fake_iter_chunks(files, config, dataset):
         yield raw_chunk_1
@@ -86,6 +86,7 @@ def test_run_fetch_aggregates_across_chunks_and_writes_output(monkeypatch, tmp_p
     )
 
     def fake_transform_to_training(chunk, model, config, info, event_offset):
+        assert chunk.eventNumber.to_list() == {0: [1, 3], 3: [5]}[event_offset]
         return next(rows_per_chunk)
 
     monkeypatch.setattr("calratiotriggerbdt.fetch.driver.iter_chunks", fake_iter_chunks)
@@ -124,3 +125,31 @@ def test_run_fetch_loads_model_when_none_given(monkeypatch, tmp_path):
     run_fetch("my_dataset", files=[], info=info, config=config, output=output, model=None)
 
     assert load_calls == [config.track_model]
+
+
+def test_inclusive_reservation_precedes_or_and_keeps_test_disjoint(tmp_path, monkeypatch):
+    import numpy as np
+    import uproot
+    from calratiotriggerbdt.test.split import heldout_files
+
+    ids = np.arange(10_008)
+    data = dict(runNumber=np.ones_like(ids), eventNumber=ids, mcEventWeight=np.ones(len(ids)),
+                passedPreselection=(ids % 8 != 0).astype(np.int32))
+    path = tmp_path / "events.root"
+    with uproot.recreate(path) as root:
+        root.mktree("atlas_xaod_tree", data)
+
+    def transform(chunk, model, config, info, offset):
+        return ak.Array(dict(eventNumber=chunk.eventNumber, signal=chunk.eventNumber < 0))
+
+    monkeypatch.setattr("calratiotriggerbdt.fetch.driver.transform_to_training", transform)
+    count = run_fetch("ds", [path], make_dataset_info(), FetchConfig(),
+                      str(tmp_path / "ds.parquet"), model=object())
+    assert count == 8750
+    trained = ak.from_parquet(tmp_path / "ds_000.parquet").eventNumber.to_list()
+    assert trained == [i for i in range(10_000) if i % 8]
+    meta = json.loads((tmp_path / "ds_n_events.json").read_text())
+    assert meta["n_events"] == meta["sum_weight_total"] == 10_000
+    for inclusive, start in [(True, 10_000), (False, 10_001)]:
+        (_, entries), = heldout_files([path], tmp_path, "ds", True, include_unselected=inclusive)
+        assert list(entries) == list(range(start, 10_008))

@@ -6,7 +6,7 @@ from typing import Optional
 
 import typer
 
-from .core.config import load_study_config, parse_dataset, sanitize_for_filename
+from .core.config import L1_SEEDS, load_study_config, parse_dataset, sanitize_for_filename
 
 app = typer.Typer()
 OBS = {"average_mu": "interactions/crossing", "jet_pt": "GeV", "llp_pt": "GeV", "llp_Lxy": "mm"}
@@ -55,6 +55,7 @@ def inspect_cache(config, training, cache, version, smoke):
             raise ValueError(f"Missing or repeated inputs for {title}")
         seen.update(files)
         required = set("runNumber eventNumber passedPreselection mcEventWeight mu jet_pt jet_eta jet_phi jet_emf jet_width jet_timing track_pt track_eta track_phi track_d0 track_z0 track_vz track_pv_z track_qOverP track_theta".split())
+        required.update(L1_SEEDS)
         if signal:
             required.update(("llp_pt", "llp_eta", "llp_phi", "llp_Lxy"))
         with uproot.open(files[0]) as root:
