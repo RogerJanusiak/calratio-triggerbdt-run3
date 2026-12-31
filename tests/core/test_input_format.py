@@ -56,8 +56,12 @@ def test_daod_scoring_gates_objects_without_dropping_events(is_signal):
     cfg = FetchConfig(input_format="daod")
     selection = get_full_query(cfg, is_signal).generate_selection_string()
     assert "(call Where " not in selection  # no top-level event filter
-    # One decision for the event and one gate per object collection.
-    assert selection.count("(call tdt_chain_fired ") == 5
+    # L1 gates jets, tracks and truth jets, but never the signal LLP collection.
+    assert selection.count("(call tdt_chain_fired ") == 4
+    if is_signal:
+        assert "(lambda (list t) (== (call (attr t 'absPdgId')) 35))" in selection
+        for field in ("llp_pt", "llp_eta", "llp_phi", "llp_Lxy"):
+            assert f"'{field}'" in selection
     assert "DeltaR" in selection and "0.41" in selection
     assert "'passedPreselection'" in selection
     assert "'mcEventWeight'" in selection

@@ -63,8 +63,9 @@ def get_full_query(config: FetchConfig, is_signal: bool = False):
                 truth_jets=e.Jets(containers.truth_jet_source, calibrate=False).Where(
                     lambda j: tdt_chain_fired(trigger) and j.pt() >= containers.truth_jet_pt_floor
                 ),
+                # Signal needs LLP truth even when L1 fails to count the full denominator.
                 llps=e.TruthParticles(containers.llps).Where(
-                    lambda t: tdt_chain_fired(trigger) and t.absPdgId() == 35
+                    lambda t: t.absPdgId() == 35
                 ),
             )
         )
