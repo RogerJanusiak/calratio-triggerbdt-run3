@@ -113,7 +113,9 @@ def test_daod_matches_aod_signal_points_and_background_slices():
     daod = load_study_config(None, True)
     assert all("_s4159_" in did or "_s4369_r17072_" in did for did in daod.signal)
     assert daod.background_xsec[801169] == aod.background_xsec[801169]
-    assert daod.num_files_for(daod.background[-1]) == 1
+    for config in (aod, daod):
+        assert config.max_events == 10_000
+        assert [config.num_files_for(did) for did, _ in config.datasets()] == [1] * 14 + [12, 4, 1]
     assert len({parse_dataset(did, True).tag for did in daod.signal}) == 14
     assert [(parse_dataset(did, sig).tag, sig) for did, sig in daod.datasets()] == [
         (parse_dataset(did, sig).tag, sig) for did, sig in aod.datasets()

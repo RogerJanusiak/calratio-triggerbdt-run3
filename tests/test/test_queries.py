@@ -48,7 +48,7 @@ def test_aod_fetch_limits_rucio_files_while_scoring_requests_full_datasets():
     full = queries.build_samples(config)
     limited = queries.build_samples(config, all_events=False)
     for i, (did, signal) in enumerate(config.datasets()):
-        limit = [2, 24, 4, 2][i]
+        limit = [1, 12, 4, 1][i]
         assert full[i].Dataset.dataset == limited[i].Dataset.dataset == did
         assert full[i].Dataset.num_files is None
         assert limited[i].Dataset.num_files == limit
