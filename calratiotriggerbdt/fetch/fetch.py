@@ -53,7 +53,7 @@ def fetch(
         None, "--output-dir", "-d", help="Override output_dir from the config"
     ),
     max_events: Optional[int] = typer.Option(
-        None, "--max-events", help="Maximum events to read per training dataset (default 20,000 unless configured)."
+        None, "--max-events", help="Maximum events to read per training dataset (default 10,000 unless configured)."
     ),
     num_files: Optional[int] = typer.Option(
         None, "--num-files", "-f", help="Override limits.num_files from the config"

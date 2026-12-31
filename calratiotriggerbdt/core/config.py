@@ -66,7 +66,7 @@ def normalize_input_format(value: str) -> str:
         )
     return fmt
 
-_SPECIAL_KEYS = {"samples", "num_files_overrides", "signal", "background", "file_lists", "file_lists_file"}
+_SPECIAL_KEYS = {"samples", "num_files_overrides", "signal", "background"}
 
 
 @dataclass
@@ -89,10 +89,8 @@ class FetchConfig:
     llp_abs_eta_max: float = 1.4
 
     num_files: Optional[int] = 1
-    max_events: Optional[int] = 20_000
+    max_events: Optional[int] = 10_000
     num_files_overrides: dict[str, int] = field(default_factory=dict)
-
-    file_lists: dict[str, list[str]] = field(default_factory=dict)
 
     luminosity_fb: float = 1.0
     background_xsec: dict[int, dict] = field(default_factory=dict)
@@ -159,24 +157,6 @@ def validate_output_dir(output_dir: Path) -> None:
         raise NotADirectoryError(f"Output path is not a directory: {output_dir}")
 
 
-def _load_file_lists(raw: dict, config_path: Path) -> dict[str, list[str]]:
-    file_lists: dict[str, list[str]] = {}
-    list_file = raw.get("file_lists_file")
-    if list_file:
-        import json
-
-        file_path = Path(list_file)
-        if not file_path.is_absolute():
-            file_path = config_path.parent / file_path
-        import gzip
-
-        opener = gzip.open if file_path.suffix == ".gz" else open
-        with opener(file_path, "rt") as stream:
-            file_lists.update(json.load(stream))
-    file_lists.update(raw.get("file_lists", {}) or {})
-    return {str(did): [str(url) for url in urls] for did, urls in file_lists.items()}
-
-
 def load_config(path: Path) -> FetchConfig:
     raw = yaml.safe_load(path.read_text())
     if not raw:
@@ -190,13 +170,13 @@ def load_config(path: Path) -> FetchConfig:
 
     overrides = {k: v for k, v in raw.items() if k not in _SPECIAL_KEYS}
 
-    file_lists = _load_file_lists(raw, path)
+    if "file_lists" in raw or "file_lists_file" in raw:
+        raise ValueError("Remove file_lists and file_lists_file. Use Rucio dataset IDs under samples.")
 
     return FetchConfig(
         signal=signal,
         background=background,
         num_files_overrides=raw.get("num_files_overrides", {}) or {},
-        file_lists=file_lists,
         **overrides,
     )
 

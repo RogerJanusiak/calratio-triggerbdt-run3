@@ -17,7 +17,6 @@ def test_legacy_scoring_files_use_fallback_only_for_missing_efficiencies(tmp_pat
         tree = handle.mktree("atlas_xaod_tree", {"weight": "float64", "passed": "bool"})
         tree.extend({"weight": np.array([3., 2., -1.]), "passed": np.array([True, False, True])})
     cfg = FetchConfig(background=["user.test:known", "user.test:unknown"], results_preselection_efficiencies={"user.test:known": 0.1})
-    cfg.file_lists["user.test:unknown"] = ["training.root"]
     legacy = tmp_path / "selected_only.root"
     with uproot.recreate(legacy) as handle:
         handle.mktree("atlas_xaod_tree", {"mcEventWeight": "float64"})
@@ -43,15 +42,16 @@ def test_scoring_sample_names_have_run3_triggerbdt_prefix():
     ]
 
 
-def test_aod_fetch_stays_pinned_while_scoring_requests_full_rucio_datasets():
+def test_aod_fetch_limits_rucio_files_while_scoring_requests_full_datasets():
     config = load_study_config(None, False)
     config.signal = config.signal[:1]
     full = queries.build_samples(config)
     limited = queries.build_samples(config, all_events=False)
     for i, (did, signal) in enumerate(config.datasets()):
-        limit = [2, 24, 4][i]
+        limit = [1, 12, 4, 1][i]
         assert full[i].Dataset.dataset == limited[i].Dataset.dataset == did
         assert full[i].Dataset.num_files is None
         assert limited[i].Dataset.num_files == limit
         fetch = build_sample(str(i), did, signal, config)
-        assert fetch.Dataset.files == config.file_lists[did][:limit]
+        assert fetch.Dataset.dataset == did
+        assert fetch.Dataset.num_files == limit

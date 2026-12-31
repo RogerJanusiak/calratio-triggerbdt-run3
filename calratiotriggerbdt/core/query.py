@@ -21,11 +21,7 @@ def servicex_name(name: str, input_format: str, *, step: str) -> str:
 
 
 def servicex_dataset(dataset: str, config: FetchConfig):
-    num_files = config.num_files_for(dataset)
-    files = config.file_lists.get(dataset)
-    if files is None:
-        return sx_dataset.Rucio(dataset, num_files=num_files)
-    return sx_dataset.FileList(files[:num_files] if num_files else files)
+    return sx_dataset.Rucio(dataset, num_files=config.num_files_for(dataset))
 
 
 class _DeliveryFailures(logging.Filter):

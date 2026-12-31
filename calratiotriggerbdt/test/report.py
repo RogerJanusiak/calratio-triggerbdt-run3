@@ -61,7 +61,7 @@ def build_roc_figure(
     ax.xaxis.set_major_formatter(PercentFormatter(xmax=1))
     ax.yaxis.set_major_formatter(PercentFormatter(xmax=1))
     ax.set_xlabel("Background acceptance after preselection" if preselection else "Background acceptance")
-    ax.set_ylabel("Fiducial signal event efficiency" if preselection else "Signal event efficiency")
+    ax.set_ylabel("Fiducial signal event efficiency")
     ax.set_title(f"{title} ROC (held-out data)")
     ax.grid(alpha=0.3)
     ax.legend()
@@ -83,7 +83,7 @@ def build_summary_rows(scan: dict) -> list[tuple[str, str]]:
             f"{current_trigger_background_acceptance[0]:.4%} +/- {current_trigger_background_acceptance_error[0]:.4%}",
         ),
         (
-            "Current trigger signal efficiency after preselection",
+            "Current trigger fiducial signal efficiency after preselection",
             f"{current_trigger_signal_efficiency[0]:.4%} +/- {current_trigger_signal_efficiency_error[0]:.4%}",
         ),
     ]
@@ -97,17 +97,17 @@ def build_summary_rows(scan: dict) -> list[tuple[str, str]]:
             ("Background acceptance including preselection (scored datasets)", f"{100 * full_acceptance:.5g}%"),
         ])
     full_signal, full_signal_error = scan["full_trigger"]["current_trigger_signal"].efficiency()
-    rows.append(("Full-trigger signal efficiency", f"{full_signal[0]:.4%} +/- {full_signal_error[0]:.4%}"))
+    rows.append(("Full-trigger fiducial signal efficiency", f"{full_signal[0]:.4%} +/- {full_signal_error[0]:.4%}"))
     window = "All eligible events" if scan["all_events"] else "Up to 10,000 eligible events per dataset"
     rows.append(("Held-out sample", window + ", excluding fetch-reserved training IDs by dataset, run and event."))
     fid = scan["fiducial"]
-    seed = seed or "no trigger preselection"
+    seed_requirement = (f"The after-preselection denominator also requires {seed}. "
+                        if seed else "No trigger preselection is applied. ")
     rows.append(("Signal efficiency definition",
-                 f"The full-trigger denominator includes all held-out signal events. The after-preselection "
-                 f"denominator requires {seed} and at least one LLP with "
+                 "The full-trigger denominator includes all held-out signal events with at least one LLP satisfying "
                  f"{fid['lxy_min']:g} < Lxy < {fid['lxy_max']:g} mm, "
                  f"pT > {fid['pt_min']:g} GeV and |η| < {fid['abs_eta_max']:g}. "
-                 f"Both numerators count preselected events with a passing jet within ΔR < {fid['matched_jet_delta_r']:g} of a fiducial LLP. "
+                 f"{seed_requirement}Both numerators count preselected events with a passing jet within ΔR < {fid['matched_jet_delta_r']:g} of a fiducial LLP. "
                  "The aggregate gives equal weight to each contributing signal dataset."))
     return rows
 

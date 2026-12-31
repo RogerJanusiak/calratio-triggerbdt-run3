@@ -83,3 +83,23 @@ def test_daod_explicit_and_legacy_training(tmp_path, monkeypatch):
     model = training.train(tmp_path, tmp_path / "legacy.json", daod=True)
     assert model.feature_names == standard(True)
     assert (tmp_path / "legacy_without_width.json").exists()
+
+
+def test_signal_totals_count_fiducial_events_once_before_seed(monkeypatch):
+    import pandas as pd
+    from calratiotriggerbdt import study
+    from calratiotriggerbdt.core.config import FetchConfig
+    from calratiotriggerbdt.test import split
+
+    rows = ak.Array(dict(
+        runNumber=[1, 1, 1], eventNumber=[10, 11, 12],
+        mcEventWeight=[1., 2., 3.], passedPreselection=[0, 1, 1],
+        llp_Lxy=[[3000.], [500.], [2500., 3000.]],
+        llp_pt=[[40.], [40.], [40., 50.]], llp_eta=[[0.], [0.], [0., 0.]],
+    ))
+    monkeypatch.setattr(split, "heldout_files", lambda *args, **kwargs: [("file", None)])
+    monkeypatch.setattr(split, "selected_batches", lambda *args: [rows])
+    monkeypatch.setattr(study, "score_batch", lambda batch, *args: pd.DataFrame(index=range(len(batch))))
+    frame, totals = study.process_group(["file"], "sig", True, FetchConfig(), None, None, {}, None, False)
+    assert totals == [4., 0.]
+    assert frame.eventNumber.tolist() == [12]

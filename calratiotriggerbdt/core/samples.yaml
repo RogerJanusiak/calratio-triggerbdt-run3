@@ -19,8 +19,7 @@ samples:
   background:
     - user.rjanusia:user.rjanusia.crbdt.02.train.JZ2.20261105_175259_AOD.crbdt.02.train.JZ2.pool.root
     - user.rjanusia:user.rjanusia.crbdt.02.train.JZ3.20261105_175359_AOD.crbdt.02.train.JZ3.pool.root
-
-file_lists_file: aod_files.json.gz
+    - user.rjanusia:user.rjanusia.crbdt.03.train.JZ4.20261213_200425_AOD.crbdt.03.train.JZ4.pool.root
 
 luminosity_fb: 1.0
 
@@ -41,7 +40,8 @@ background_xsec:
     filter_efficiency: 0.01374964
     k_factor: 1.0
 
-num_files: 2
+num_files: 1
+max_events: 10000
 num_files_overrides:
-  user.rjanusia:user.rjanusia.crbdt.02.train.JZ2.20261105_175259_AOD.crbdt.02.train.JZ2.pool.root: 24
+  user.rjanusia:user.rjanusia.crbdt.02.train.JZ2.20261105_175259_AOD.crbdt.02.train.JZ2.pool.root: 12
   user.rjanusia:user.rjanusia.crbdt.02.train.JZ3.20261105_175359_AOD.crbdt.02.train.JZ3.pool.root: 4
